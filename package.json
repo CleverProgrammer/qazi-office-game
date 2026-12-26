@@ -1,5 +1,5 @@
 {
-  "name": "night-shift",
+  "name": "qazi-office-game",
   "private": true,
   "description": "A cozy cartoon office at night. Walk around, talk to coworkers who are Claude under the hood.",
   "scripts": { "start": "node server.js --open", "build": "node build.js" }
