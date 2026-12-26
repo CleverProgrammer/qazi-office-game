@@ -184,7 +184,8 @@ const SK=['ideation','content','business','finance','building','fitness'], Cap=k
 const mergeXp=o=>{for(const k of SK){const n=+o?.[k];if(n>xp[k]&&n<1e9)xp[k]=Math.floor(n)}showLv()};
 let slot=null;const store=(async()=>{ if(LOCAL){const get=await fetch('/save').catch(()=>0);if(get?.ok){mergeXp(await get.json());slot=()=>fetch('/save',{method:'POST',headers:{'content-type':'application/json','x-night-shift':'1'},body:JSON.stringify(xp)})}}
   else{const[db,user]=await Promise.all(['db','user'].map(n=>window.claude?.use?.(n)));if(!db||!user)return;const doc=db.doc('data/users/'+await user.id()+'/levels'),s=await doc.get();if(s.exists)mergeXp(s.data());slot=()=>doc.set({...xp})} })().catch(()=>{});
-async function saveXp(){try{localStorage.setItem('nightshift-xp',JSON.stringify(xp))}catch(e){}await store;try{await slot?.()}catch(e){}}
+async function saveXp(){try{localStorage.setItem('nightshift-xp',JSON.stringify(xp))}catch(e){}clearTimeout(saveT);saveT=setTimeout(()=>saving=saving.then(async()=>{await store;try{await slot?.()}catch(e){}}),400)}
+let saveT,saving=Promise.resolve(); // one save at a time
 function gain(k,n){ k=String(k).toLowerCase();n=Math.min(30,Math.max(0,Math.round(+n)||0));if(!SK.includes(k)||!n)return;const a=lv(xp[k]),A=lv(total());xp[k]+=n;const b=lv(xp[k]),B=lv(total());showLv();saveXp();
   pop(`+${n} ${Cap(k)}`);if(b>a)pop(`${Cap(k)} level ${b}`,1);if(B>A)pop(`You are level ${B}`,1) }
 const pops=[];function pop(t,big){pops.push([t,big]);if(pops.length===1)nextPop()}
