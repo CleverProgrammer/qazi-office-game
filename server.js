@@ -1,58 +1,88 @@
 #!/usr/bin/env node
-// Opens Night Shift with Claude inside it, through the `claude` CLI on this Mac.
-//   npm start            → http://127.0.0.1:4190 (add --open to pop the browser)
-// Uses the CLI's own Claude plan login. API keys are stripped, and if the CLI ever reports
-// that it would bill an API key, the office refuses to talk. Tools are off: chat only.
-const http=require('http'),fs=require('fs'),os=require('os'),path=require('path'),{spawn,execFile}=require('child_process');
-const PORT=+process.env.PORT||4190, MODEL=process.env.OFFICE_MODEL||'opus', EFFORT=process.env.OFFICE_EFFORT||'low';
-const BIN=process.env.CLAUDE_BIN||[path.join(os.homedir(),'.local/bin/claude'),'/opt/homebrew/bin/claude','/usr/local/bin/claude'].find(f=>fs.existsSync(f))||'claude';
+// Opens Night Shift with real Claude Code behind everyone in it, through the `claude` CLI on this Mac.
+//   npm start            → http://127.0.0.1:4190 (opens the browser)
+// Each person is their own Claude Code session with the normal tools and connected apps, in OFFICE_FOLDER.
+// Permission mode is auto: routine things just happen, and anything Claude Code wants a yes for shows up in the chat box.
+// Uses the CLI's own Claude plan login. API keys are stripped, and if the CLI ever reports that it would
+// bill an API key, the office refuses to talk.
+const http=require('http'),fs=require('fs'),os=require('os'),path=require('path'),crypto=require('crypto'),{spawn,execFile}=require('child_process');
+const HOME=os.homedir(), PORT=+process.env.PORT||4190, MODEL=process.env.OFFICE_MODEL||'claude-opus-5-6', EFFORT=process.env.OFFICE_EFFORT||'medium', MODE=process.env.OFFICE_MODE||'auto';
+const FOLDER=process.env.OFFICE_FOLDER||[path.join(HOME,'github/poppy-lp-v2'),HOME].find(f=>fs.existsSync(f));
+const BIN=process.env.CLAUDE_BIN||[path.join(HOME,'.local/bin/claude'),'/opt/homebrew/bin/claude','/usr/local/bin/claude'].find(f=>fs.existsSync(f))||'claude';
 const env={...process.env}; for(const k of Object.keys(env)) if(/^(ANTHROPIC_|CLAUDE)/.test(k)&&k!=='CLAUDE_CONFIG_DIR') delete env[k];
-const SAVE=process.env.OFFICE_SAVE||path.join(os.homedir(),'.night-shift-levels.json');
-const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'night-shift-')); // an empty folder, so no project files or notes come along
+const SAVE=process.env.OFFICE_SAVE||path.join(HOME,'.night-shift-levels.json'), SESS=SAVE.replace(/(-levels)?\.json$/,'')+'-sessions.json';
 const SIGNIN='My phone line to the CLI is signed out. In Terminal run: claude auth login   Then talk to me again.';
+const NOKEY='The CLI wanted to use an API key, and that would cost tokens, so I stopped. In Terminal run: claude auth login --claudeai';
+const write=(f,s)=>{fs.writeFileSync(f+'.new',s,{mode:0o600});fs.renameSync(f+'.new',f)};
+let sids={}; try{sids=JSON.parse(fs.readFileSync(SESS,'utf8'))}catch(_){}
+const keepSids=()=>write(SESS,JSON.stringify(sids));
 
-const auth=()=>new Promise(done=>execFile(BIN,['auth','status'],{env,cwd,timeout:15000},(e,out)=>{try{const s=JSON.parse(out);done(s.loggedIn?(/api.?key|console|bedrock|vertex|foundry/i.test(s.authMethod+' '+s.apiProvider)?'The CLI is signed in with an API key, and that would cost tokens. In Terminal run: claude auth login --claudeai':null):SIGNIN)}catch(_){done(e&&e.code==='ENOENT'?'I cannot find the claude command on this Mac.':SIGNIN)}}));
+const auth=()=>new Promise(done=>execFile(BIN,['auth','status'],{env,cwd:FOLDER,timeout:15000},(e,out)=>{try{const s=JSON.parse(out);done(s.loggedIn?(/api.?key|console|bedrock|vertex|foundry/i.test(s.authMethod+' '+s.apiProvider)?NOKEY:null):SIGNIN)}catch(_){done(e&&e.code==='ENOENT'?'I cannot find the claude command on this Mac.':SIGNIN)}}));
 
-let kid=null; // one running claude, kept open so replies start fast
-function stop(){ if(kid){const k=kid;kid=null;clearTimeout(k.idle);k.p.kill()} }
-function start(system){ stop();
-  const p=spawn(BIN,['-p','--input-format','stream-json','--output-format','stream-json','--include-partial-messages','--verbose','--safe-mode','--strict-mcp-config','--tools','','--no-session-persistence','--model',MODEL,'--effort',EFFORT,'--system-prompt',system],{env,cwd});
-  const k={p,system,seen:0,cb:null,buf:'',err:''};
-  const end=e=>{const c=k.cb;k.cb=null;c?.(e)};
-  p.stdout.setEncoding('utf8').on('data',d=>{k.buf+=d;const l=k.buf.split('\n');k.buf=l.pop();for(const s of l){let m;try{m=JSON.parse(s)}catch(_){continue}
-    if(m.type==='system'&&m.subtype==='init'&&m.apiKeySource&&m.apiKeySource!=='none'){end({error:'The CLI wanted to use an API key, so I stopped. In Terminal run: claude auth login --claudeai'});if(kid===k)stop();return}
-    if(m.type==='stream_event'&&!m.parent_tool_use_id&&m.event?.delta?.type==='text_delta')k.cb?.({t:m.event.delta.text});
-    if(m.type==='result'){k.seen++;end(m.is_error?{error:/log.?in|auth/i.test(String(m.result))?SIGNIN:String(m.result||'Something went wrong in the CLI.').slice(0,300)}:{done:1})}}});
-  p.stderr.setEncoding('utf8').on('data',d=>k.err=(k.err+d).slice(-600));
+/* ---------- one Claude Code per person ---------- */
+const kids=Object.create(null), jobs=Object.create(null); // jobs[who] = everything that happened since your last message, so a reload can catch up
+const note=(who,o)=>{const j=jobs[who];if(!j||j.over)return;j.log.push(o);if(o.done||o.error)j.over=true;for(const r of j.ears){r.write(JSON.stringify(o)+'\n');if(j.over)r.end()}if(j.over)j.ears.clear()};
+const tell=(k,o)=>k.p.stdin.write(JSON.stringify(o)+'\n');
+function stop(who){ const k=kids[who];if(!k)return;delete kids[who];clearTimeout(k.idle);k.p.kill() }
+const base=f=>path.basename(String(f||''));
+function step(t,i){ i=i||{}; const s=t==='Bash'?i.description||i.command:t==='Read'?'Reading '+base(i.file_path):/^(Edit|Write|NotebookEdit)$/.test(t)?'Editing '+base(i.file_path||i.notebook_path):/^(Grep|Glob)$/.test(t)?'Searching for '+i.pattern:t==='WebSearch'?'Searching the web for '+i.query:t==='WebFetch'?'Reading '+i.url:/^(Agent|Task)$/.test(t)?'Getting help: '+i.description:t==='ToolSearch'?'Finding the right tool':t.startsWith('mcp__')?'Using '+t.split('__').pop().replace(/[_-]/g,' '):t; return String(s).split('\n')[0].slice(0,140) }
+function start(who,system){ stop(who);
+  const old=sids[who], sid=old||crypto.randomUUID();
+  const p=spawn(BIN,['-p','--input-format','stream-json','--output-format','stream-json','--include-partial-messages','--verbose',...(old?['--resume',old]:['--session-id',sid]),'--permission-mode',MODE,'--permission-prompt-tool','stdio','--disallowedTools','AskUserQuestion','EnterPlanMode','ExitPlanMode','--model',MODEL,'--effort',EFFORT,'--name','Office: '+who,'--append-system-prompt',system],{env,cwd:FOLDER});
+  const k=kids[who]={p,who,old,buf:'',err:'',asks:{},text:'',live:false};
+  const mine=()=>kids[who]===k;
+  p.stdout.setEncoding('utf8').on('data',d=>{k.buf+=d;const l=k.buf.split('\n');k.buf=l.pop();for(const s of l){let m;try{m=JSON.parse(s)}catch(_){continue} if(mine())hear(k,m)}});
+  p.stderr.setEncoding('utf8').on('data',d=>k.err=(k.err+d).slice(-800));
   p.stdin.on('error',()=>{});
-  p.on('error',()=>end({error:'I cannot start the claude command on this Mac.'}));
-  p.on('exit',()=>{end({error:/log.?in|auth/i.test(k.err)?SIGNIN:'The CLI hung up on me. Try again.'});if(kid===k)kid=null});
-  return kid=k; }
+  p.on('error',()=>{if(mine()){delete kids[who];note(who,{error:'I cannot start the claude command on this Mac.'})}});
+  p.on('exit',()=>{ if(!mine())return;delete kids[who];const j=jobs[who];
+    if(old&&!k.live&&j&&!j.over&&!j.again){j.again=true;delete sids[who];keepSids();return send(who,j.body)} // that session is gone, start a new one
+    note(who,{error:/log.?in|auth/i.test(k.err)?SIGNIN:'The CLI hung up on me. Try again.'}) });
+  if(!old){sids[who]=sid;keepSids()} return k }
+function hear(k,m){ const who=k.who;
+  if(m.type==='system'&&m.subtype==='init'){k.live=true;if(m.apiKeySource&&m.apiKeySource!=='none'){stop(who);note(who,{error:NOKEY})}return}
+  if(m.parent_tool_use_id)return;
+  if(m.type==='stream_event'){const e=m.event||{};if(e.type==='content_block_start'&&e.content_block?.type==='text'&&k.text){k.text+='\n\n';note(who,{t:'\n\n'})}if(e.delta?.type==='text_delta'){k.text+=e.delta.text;note(who,{t:e.delta.text})}return}
+  if(m.type==='assistant'){for(const c of m.message?.content||[])if(c.type==='tool_use')note(who,{step:step(c.name,c.input)});return}
+  if(m.type==='control_request'){ const r=m.request||{};
+    if(r.subtype!=='can_use_tool')return tell(k,{type:'control_response',response:{subtype:'error',request_id:m.request_id,error:'Not available in the office'}});
+    k.asks[m.request_id]=r.input; const i=r.input||{};
+    note(who,{ask:{id:m.request_id,what:r.tool_name==='Bash'?'run a command':/^(Edit|Write|NotebookEdit)$/.test(r.tool_name)?'change '+base(i.file_path||i.notebook_path):'use '+r.tool_name.replace(/^mcp__/,'').replace(/__/g,': ').replace(/_/g,' '),why:/^(Edit|Write|NotebookEdit)$/.test(r.tool_name)?'':String(r.description||i.description||'').slice(0,300),
+      full:r.tool_name==='Bash'?String(i.command):Object.entries(i).map(([a,b])=>a+': '+(typeof b==='string'?b:JSON.stringify(b,null,1))).join('\n')}}); return }
+  if(m.type==='control_cancel_request'){delete k.asks[m.request_id];note(who,{answered:m.request_id});return}
+  if(m.type==='result'){ const cut=k.cut;k.cut=false;k.asks={};clearTimeout(k.cutT);const t=String(m.result||(m.errors||[]).join(' ')||'');
+    note(who,cut?{done:1,stopped:1}:m.is_error?{error:/log.?in|authenticat/i.test(t)?SIGNIN:t.slice(0,400)||'Something went wrong in the CLI.'}:{done:1}) } }
+async function send(who,body){ const {system,turns}=body, bad=kids[who]?null:await auth(); if(bad)return note(who,{error:bad}); if(jobs[who]?.body!==body)return;
+  const fresh=!sids[who], k=kids[who]||start(who,system), before=turns.slice(0,-1); let text=turns.at(-1).content;
+  if(fresh&&before.length) text='Your conversation so far:\n\n'+before.map(m=>(m.role==='user'?'Them: ':'You: ')+m.content).join('\n\n')+'\n\nTheir new message:\n\n'+text;
+  k.text='';clearTimeout(k.idle);const nap=()=>k.idle=setTimeout(()=>{if(kids[who]!==k)return;if(jobs[who]&&!jobs[who].over)return nap();stop(who)},30*60e3);nap();
+  tell(k,{type:'user',message:{role:'user',content:[{type:'text',text}]}}) }
 
-async function talk(req,res,body){ const {system,turns}=body; if(typeof system!=='string'||!Array.isArray(turns)||!turns.length||turns.at(-1).role!=='user') return res.writeHead(400).end();
-  res.writeHead(200,{'content-type':'application/x-ndjson','cache-control':'no-store'}); const put=o=>res.write(JSON.stringify(o)+'\n');
-  let gone=false; res.on('close',()=>gone=true);
-  if(!kid){const bad=await auth();if(bad){put({error:bad});return res.end()}} if(gone)return;
-  if(kid?.cb)stop(); // the last answer was cut off
-  const before=turns.slice(0,-1), said=before.filter(m=>m.role==='assistant').length;
-  let text=turns.at(-1).content;
-  if(!kid||kid.system!==system||kid.seen!==said||before.length&&kid.last!==before.at(-1).content.length){ start(system); kid.seen=said; if(before.length) text='Your conversation so far:\n\n'+before.map(m=>(m.role==='user'?'Them: ':'You: ')+m.content).join('\n\n')+'\n\nTheir new message:\n\n'+text; }
-  const k=kid; let out=''; clearTimeout(k.idle); k.idle=setTimeout(()=>{if(kid===k)stop()},20*60e3);
-  res.on('close',()=>{if(k.cb&&!res.writableEnded&&kid===k)stop()});
-  k.cb=m=>{ if(m.t)out+=m.t; if(m.done){k.last=out.length;res.end()} else {put(m); if(m.error)res.end()} };
-  k.p.stdin.write(JSON.stringify({type:'user',message:{role:'user',content:[{type:'text',text}]}})+'\n'); }
-
+/* ---------- the page and its door ---------- */
+// This door leads to full Claude Code, so only this page, on this Mac, gets through: right host, right origin, our header.
 const OK=new Set([`127.0.0.1:${PORT}`,`localhost:${PORT}`]);
-http.createServer((req,res)=>{ // only this page, on this Mac, may use the CLI
+const CSP="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.160.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const json=(res,o,c=200)=>res.writeHead(c,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify(o));
+const name=w=>typeof w==='string'&&/^[A-Za-z]{2,20}$/.test(w);
+const POSTS={
+  '/talk'(b,res){ if(!name(b.who)||typeof b.system!=='string'||!Array.isArray(b.turns)||b.turns.at(-1)?.role!=='user')return json(res,{},400); if(jobs[b.who]&&!jobs[b.who].over)return json(res,{busy:1},409); jobs[b.who]={log:[],ears:new Set(),over:false,body:b};send(b.who,b).catch(()=>note(b.who,{error:'I tripped over a cable. Try again.'}));json(res,{ok:1}) },
+  '/answer'(b,res){ const k=kids[b.who];if(!k||!(b.id in k.asks))return json(res,{},404);const input=k.asks[b.id];delete k.asks[b.id];tell(k,{type:'control_response',response:{subtype:'success',request_id:b.id,response:b.ok===true?{behavior:'allow',updatedInput:input}:{behavior:'deny',message:'They said no to this one. Do not try it another way, ask them what they want instead.'}}});note(b.who,{answered:b.id});json(res,{ok:1}) },
+  '/stop'(b,res){ const k=kids[b.who];if(k){k.cut=true;tell(k,{type:'control_request',request_id:crypto.randomUUID(),request:{subtype:'interrupt'}});k.cutT=setTimeout(()=>{if(kids[b.who]===k&&k.cut){stop(b.who);note(b.who,{done:1,stopped:1})}},5000)}else note(b.who,{done:1,stopped:1});json(res,{ok:1}) },
+  '/got'(b,res){ if(jobs[b.who]?.over)delete jobs[b.who];json(res,{ok:1}) },
+  '/reset'(b,res){ if(!name(b.who))return json(res,{},400);stop(b.who);note(b.who,{done:1,stopped:1});delete jobs[b.who];delete sids[b.who];keepSids();json(res,{ok:1}) },
+  '/save'(b,res){ write(SAVE,JSON.stringify(b).slice(0,2000));json(res,{ok:1}) } };
+http.createServer((req,res)=>{
   if(!OK.has(req.headers.host)) return res.writeHead(403).end();
-  if(req.method==='POST'&&req.url==='/claude'){ const o=req.headers.origin; if(req.headers['x-night-shift']!=='1'||!o||!OK.has(o.replace('http://',''))) return res.writeHead(403).end();
-    let b='';req.setEncoding('utf8').on('data',d=>{b+=d;if(b.length>4e5)req.destroy()}).on('end',()=>{let j;try{j=JSON.parse(b)}catch(_){return res.writeHead(400).end()}talk(req,res,j)}); return; }
-  if(req.url==='/save'){ // levels, kept in one small file on this Mac
-    if(req.method==='GET') return fs.readFile(SAVE,'utf8',(e,d)=>e&&e.code!=='ENOENT'?res.writeHead(500).end():res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(d||'{}'));
-    const o=req.headers.origin; if(req.method!=='POST'||req.headers['x-night-shift']!=='1'||!o||!OK.has(o.replace('http://',''))) return res.writeHead(403).end();
-    let b='';req.setEncoding('utf8').on('data',d=>{b+=d;if(b.length>2000)req.destroy()}).on('end',()=>{try{const s=JSON.stringify(JSON.parse(b));fs.writeFileSync(SAVE+'.new',s);fs.renameSync(SAVE+'.new',SAVE);res.writeHead(204).end()}catch(_){res.writeHead(400).end()}}); return; }
-  if(req.method==='GET'&&/^\/(\?.*)?$/.test(req.url)) return fs.readFile(path.join(__dirname,'index.html'),(e,d)=>e?res.writeHead(500).end():res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}).end(d));
+  const u=new URL(req.url,'http://x'), o=req.headers.origin, ours=req.headers['x-night-shift']==='1';
+  if(req.method==='POST'){ if(!ours||!o||!OK.has(o.replace('http://','')))return res.writeHead(403).end(); const f=Object.hasOwn(POSTS,u.pathname)&&POSTS[u.pathname]; if(!f)return res.writeHead(404).end();
+    let b='';req.setEncoding('utf8').on('data',d=>{b+=d;if(b.length>2e6)req.destroy()}).on('end',()=>{let j;try{j=JSON.parse(b)}catch(_){return json(res,{},400)}if(!j||typeof j!=='object')return json(res,{},400);try{f(j,res)}catch(_){if(!res.headersSent)json(res,{},500)}}); return }
+  if(req.method!=='GET') return res.writeHead(405).end();
+  if(u.pathname==='/') return fs.readFile(path.join(__dirname,'index.html'),(e,d)=>e?res.writeHead(500).end():res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':CSP,'x-content-type-options':'nosniff'}).end(d));
+  if(!ours) return res.writeHead(u.pathname==='/favicon.ico'?204:403).end();
+  if(u.pathname==='/save') return fs.readFile(SAVE,'utf8',(e,d)=>e&&e.code!=='ENOENT'?json(res,{},500):res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(d||'{}'));
+  if(u.pathname==='/jobs') return json(res,Object.keys(jobs));
+  if(u.pathname==='/listen'){ const j=jobs[u.searchParams.get('who')];if(!j)return json(res,{},404);res.writeHead(200,{'content-type':'application/x-ndjson','cache-control':'no-store'});for(const m of j.log)res.write(JSON.stringify(m)+'\n');if(j.over)return res.end();j.ears.add(res);res.on('close',()=>j.ears.delete(res));return }
   res.writeHead(404).end();
 }).on('error',e=>{ if(e.code==='EADDRINUSE'){console.log('Night Shift is already open on http://127.0.0.1:'+PORT);if(process.argv.includes('--open'))spawn('open',['http://127.0.0.1:'+PORT]);process.exit(0)} throw e })
-.listen(PORT,'127.0.0.1',()=>{const u='http://127.0.0.1:'+PORT;console.log('Night Shift is open: '+u+'  (Ctrl+C closes it)');if(process.argv.includes('--open'))spawn('open',[u])});
-for(const s of['SIGINT','SIGTERM'])process.on(s,()=>{stop();process.exit(0)});
+.listen(PORT,'127.0.0.1',()=>{const u='http://127.0.0.1:'+PORT;console.log(`Night Shift is open: ${u}  (Ctrl+C closes it)\nEveryone works in ${FOLDER} with full Claude Code, ${MODE} mode.`);if(process.argv.includes('--open'))spawn('open',[u])});
+for(const s of['SIGINT','SIGTERM','SIGHUP'])process.on(s,()=>{Object.keys(kids).forEach(stop);process.exit(0)});

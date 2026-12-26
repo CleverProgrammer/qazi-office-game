@@ -50,6 +50,11 @@ body:not(.playing) :is(#act,#pad,#help){display:none}
 #q{flex:1;font:500 17px/1.2 Barlow,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--paper);border:0;border-radius:4px;padding:0 14px;min-height:46px}
 #q:focus-visible{outline:3px solid #e8906d;outline-offset:2px}
 #chat button{padding:0 16px;box-shadow:none}#send{background:#d97757;color:#1b0f09}
+#chat button[hidden]{display:none}#stop{background:var(--red);color:#fff}
+#step{margin:0 0 9px;font-size:15px;line-height:1.35;color:#d9c9a6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#step::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#e8906d;margin-right:9px;animation:pulse 1.1s ease-in-out infinite alternate}@keyframes pulse{to{opacity:.25}}
+#okbox{margin:2px 0 12px;padding:13px 14px;border-radius:5px;background:var(--paper);color:var(--ink);font-size:16px;line-height:1.4}#okbox b{font-weight:600;font-size:17px}#okbox p{margin:3px 0 0}#okbox p:empty{display:none}
+#okF{margin:9px 0 12px;padding:9px 11px;max-height:22vh;overflow:auto;background:#1b181512;border-radius:4px;font:500 13.5px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#okbox div{display:flex;gap:8px}#chat #yes{background:var(--ink);color:var(--paper)}#chat #no{background:none;box-shadow:inset 0 0 0 2px #1b181566}
 #foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:4px;font-size:14px;color:#b3a68e}
 #chat #foot button{background:none;color:#ece2cc;min-height:44px;padding:0 4px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .touch #chat{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}.touch #log{max-height:24vh}
@@ -70,7 +75,7 @@ dialog button{background:var(--ink);color:var(--paper);box-shadow:none;width:100
 .row button[aria-pressed=true]{outline:3px solid var(--ink)}
 #load{position:fixed;left:0;right:0;top:46%;text-align:center;font-weight:600;font-size:20px;margin:0;padding:0 20px}
 @media(max-width:520px){body:not(.playing) h1.tape{width:min-content}#start button{padding:0 20px;font-size:19px}#tag{font-size:18px}#say{font-size:17px;top:calc(128px + env(safe-area-inset-top,0px))}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -86,10 +91,10 @@ dialog button{background:var(--ink);color:var(--paper);box-shadow:none;width:100
 <div id="stick"><i></i></div>
 <div id="pad"><button id="pose" type="button">Pose</button><button id="run" type="button">Run</button><button id="jump" type="button">Jump</button></div>
 <div id="start"><button id="go" type="button">Clock in</button></div>
-<section id="chat" hidden aria-label="Conversation"><div id="log" role="log" aria-live="polite"></div><form id="ask"><input id="q" aria-label="Say something" placeholder="Say something" autocomplete="off" maxlength="6000" enterkeyhint="send"><button id="send" type="submit">Send</button><button id="bye" type="button">Bye</button></form><div id="foot"><span id="via"></span><button id="fresh" type="button">New chat</button></div></section>
+<section id="chat" hidden aria-label="Conversation"><div id="log" role="log" aria-live="polite"></div><p id="step" hidden></p><div id="okbox" hidden role="group" aria-labelledby="okT"><b id="okT"></b><p id="okW"></p><pre id="okF" tabindex="0"></pre><div><button id="yes" type="button">Allow</button><button id="no" type="button">No</button></div></div><form id="ask"><input id="q" aria-label="Say something" placeholder="Say something" autocomplete="off" maxlength="6000" enterkeyhint="send"><button id="send" type="submit">Send</button><button id="stop" type="button" hidden>Stop</button><button id="bye" type="button">Bye</button></form><div id="foot"><span id="via"></span><button id="fresh" type="button">New chat</button></div></section>
 <div id="pop" role="status"></div>
 <dialog id="stats" aria-labelledby="stT"><h2 id="stT">Level 1</h2><div id="bars"></div><p>Work on something real with anyone here and the skill it belongs to goes up.</p><button id="stOk" type="button">Back to work</button></dialog>
 <dialog id="menu" aria-labelledby="mt"><h2 id="mt">Coat rack</h2><div class="row" id="hood"></div><button id="done" type="button">Wear it</button></dialog>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
 <script>
