@@ -531,7 +531,7 @@ document.addEventListener('mouseleave',()=>edge=0);
 /* ---------- v0 levels. Claude decides what a chat was worth; XP only ever goes up, so saves merge by taking the higher number ---------- */
 const SK=['ideation','content','business','finance','building','fitness'], Cap=k=>k[0].toUpperCase()+k.slice(1), xp=Object.fromEntries(SK.map(k=>[k,0])), at=n=>25*n*(n-1), lv=x=>Math.floor((1+Math.sqrt(1+x*.16))/2), total=()=>SK.reduce((a,k)=>a+xp[k],0);
 const mergeXp=o=>{for(const k of SK){const n=+o?.[k];if(n>xp[k]&&n<1e9)xp[k]=Math.floor(n)}showLv()};
-let slot=null;const store=(async()=>{ if(LOCAL){const get=await fetch('/save').catch(()=>0);if(get?.ok){mergeXp(await get.json());slot=()=>fetch('/save',{method:'POST',headers:{'content-type':'application/json','x-night-shift':'1'},body:JSON.stringify(xp)})}}
+let slot=null;const store=(async()=>{ if(LOCAL){const get=await fetch('/save',{headers:{'x-night-shift':'1'}}).catch(()=>0);if(get?.ok){mergeXp(await get.json());slot=()=>fetch('/save',{method:'POST',headers:{'content-type':'application/json','x-night-shift':'1'},body:JSON.stringify(xp)})}}
   else{const[db,user]=await Promise.all(['db','user'].map(n=>window.claude?.use?.(n)));if(!db||!user)return;const doc=db.doc('data/users/'+await user.id()+'/levels'),s=await doc.get();if(s.exists)mergeXp(s.data());slot=()=>doc.set({...xp})} })().catch(()=>{});
 async function saveXp(){try{localStorage.setItem('nightshift-xp',JSON.stringify(xp))}catch(e){}clearTimeout(saveT);saveT=setTimeout(()=>saving=saving.then(async()=>{await store;try{await slot?.()}catch(e){}}),400)}
 let saveT,saving=Promise.resolve(); // one save at a time
