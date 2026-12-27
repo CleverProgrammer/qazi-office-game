@@ -23,6 +23,16 @@ The private link, https://claude.ai/artifact/RUCgGaqGMHt8hW9hGYqbTb, is the same
 
 ![Susan asks before writing a file](screenshots/susan-asks-before-writing-a-file.jpg)
 
+## Play with friends
+
+1. Click **Friends**, put your name in, then **Open my office to friends** and send them the invite.
+2. They run the command in it: `npx -y github:CleverProgrammer/qazi-office-game <code>`. They need a Mac with Node and Claude Code, signed in to their own Claude. Without Claude they can still walk around and talk to you.
+3. Press Y to say something to everyone in the room. Up to 8 people.
+
+Everyone runs their own copy, so the coworkers are each player's own Claude, on their own plan. On a friend's computer they start in the home folder and ask before they do things. The copies share only names, looks, movement, who is talking to which coworker, and what players say to each other. Claude chats, the TV and files are never sent. Each player also has their own coworkers walking around and their own light switch.
+
+Players connect directly to the host, so they can see each other's IP address like in most peer-to-peer games. PeerJS's free public server introduces the computers to each other, and carries the traffic when two networks cannot connect directly. The code is the key to the room: anyone who has it can walk in while the office is open. **Send home** removes someone, and closing and opening the office makes a new code.
+
 ## What is in it
 
 - **People:** Claude (anything), Greg (sales), Dale (fitness), Walter (big decisions), Todd (ideas), Linda (content), Susan (money), Carl (building), Priya (strategy), and a security guard. Each remembers their own chats with you, and only those.
@@ -34,4 +44,5 @@ The private link, https://claude.ai/artifact/RUCgGaqGMHt8hW9hGYqbTb, is the same
 
 - `src/` is the page in three pieces. Edit there, then `npm run build` to make `index.html`.
 - `server.js` serves the page and runs the CLI. It leads to full Claude Code, so it only answers this page on this Mac: it listens on 127.0.0.1 and checks host, origin and a header. `OFFICE_MODEL` and `OFFICE_EFFORT` change the model (default: claude-opus-5-6, medium).
+- `src/4-friends.js` is everything about playing together. It checks all that comes in and never passes any of it to Claude or the server.
 - `candy-version/` is the first one, a stealing game in a cake office.
