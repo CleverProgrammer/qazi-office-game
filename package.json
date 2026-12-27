@@ -1,6 +1,9 @@
 {
   "name": "qazi-office-game",
+  "version": "1.0.0",
   "private": true,
   "description": "A cozy cartoon office at night. Walk around, talk to coworkers who are Claude under the hood.",
+  "bin": "server.js",
+  "files": ["server.js", "index.html"],
   "scripts": { "start": "node server.js --open", "build": "node build.js" }
 }

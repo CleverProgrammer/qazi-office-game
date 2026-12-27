@@ -48,7 +48,8 @@ const lookAt=(g,ry,dx,dz)=>g.look=wrap(Math.atan2(dx,dz)-ry);
 
 const P={x:0,y:0,z:0,vx:0,vy:0,vz:0,r:.28,ry:0,ph:0,gr:true,sit:null,sq:0,sv:0,air:0,busy:null,posed:null};
 const mHood=LM({color:'#c9962f',side:2});
-const you=guy({topM:mHood,hood:true,pant:'#3f5673',shoe:'#d8d0c0',hair:'quiff',hc:'#1d1513',skin:'#c98450',ang:.2}), me=you.root;
+const LOOKS=[{hair:'quiff',hc:'#1d1513',skin:'#c98450',pant:'#3f5673'},{hair:'long',hc:'#5b2f20',skin:'#e0a878',pant:'#3c4a3c'},{hair:'bun',hc:'#1f1614',skin:'#a9693f',pant:'#2e3036'},{hair:'mop',hc:'#b4642a',skin:'#e3ae84',pant:'#34619e'},{hair:'flat',hc:'#15110f',skin:'#7d4a2c',pant:'#55575c'},{hair:'ring',hc:'#c9c4bb',skin:'#d9a07a',pant:'#4a3a30',glass:true}];
+const player=(i,m)=>guy({topM:m,hood:true,shoe:'#d8d0c0',ang:.2,...LOOKS[i]});let look0=0,you=player(0,mHood),me=you.root;
 const W=[
  {n:'Greg',top:'#8b9096',shirt:'#a9bdb5',pant:'#a3582c',hair:'flat',hc:'#2e1e1a',glass:true,l:['I sent an email about this.','Per my last email.','Synergy? Never met her.']},
  {n:'Dale',top:'#9a4e22',pant:'#4a3a30',hair:'mop',hc:'#4a2318',stache:true,k:.88,lid:-.55,l:['I have been here since Tuesday.','That is not my stapler.','Mm.']},
@@ -120,10 +121,10 @@ Really talk with them. If they ask something real, about life, work, code, anyth
 You can do things in the office by putting a tag anywhere in your reply. They do not see the tag, they see it happen: ${n===CL?"[[do:follow]] walk around with them, [[do:stay]] stop following, [[do:desk]] go back to your desk and sit, [[do:coffee]] go and get coffee, [[do:can]] shake a can out of the vending machine, [[do:couch]] go and stand by the couch in the boss's office, [[do:elevator]] call the elevator, [[do:copy]] photocopy your face, [[do:wave]], [[do:dance]], ":''}[[do:lights_on]], [[do:lights_off]], [[do:hoodie:Navy]] change their hoodie (Mustard, Navy, Forest, Rust). Use them when they ask or when it feels right.
 ${TVSAY}
 ${XPSAY}
-${LOCAL?`Besides the office things, you are also full Claude Code on their Mac, with your normal tools: their files, commands, the web, their connected apps, everything you can do when they talk to you in Claude Code. You start in their main business repo, and their other projects sit next to it. So when they ask for something real, do it or look it up instead of guessing or saying you cannot. If it will take more than a moment, first say in one short line what you are off to do; they can walk away and you will call them when it is done. Use the same judgment you always do. For some actions a box pops up and they say yes or no. Keep the answer itself short and spoken; if the result is long, put it in a file and tell them where.`:'That is everything you can do here. From here you cannot see their computer, files or screen.'}
+${LOCAL?`Besides the office things, you are also full Claude Code on their Mac, with your normal tools: their files, commands, the web, their connected apps, everything you can do when they talk to you in Claude Code. So when they ask for something real, do it or look it up instead of guessing or saying you cannot. If it will take more than a moment, first say in one short line what you are off to do; they can walk away and you will call them when it is done. Use the same judgment you always do. For some actions a box pops up and they say yes or no. Keep the answer itself short and spoken; if the result is long, put it in a file and tell them where.`:'That is everything you can do here. From here you cannot see their computer, files or screen.'}
 Each message from them starts with a line in square brackets that the office adds, telling you what is going on around you. They did not write that line. Who else is around: Claude (orange, talks about anything), ${Object.entries(BIO).map(([k,v])=>k+' ('+v[0]+')').join(', ')}, and a security guard. Each of you only hears your own conversations. A tiny octopus toy called Poppy sits on one of the desks.`;
 const whereIs=(x,z)=>x<-12.4&&z>-2&&z<1.4?'by the elevator':z<-2?(x<-4.5?'in the break room':x<4?'in the meeting room':"in the boss's office"):z<1.4?'in the hallway':x>6?'in the copy room':'by the cubicles';
-const scene=who=>{const w=ALL.filter(n=>n!==who&&Math.hypot(n.x-P.x,n.z-P.z)<4).map(n=>n.o.n==='Security'?'the security guard':n.o.n);return`[${new Date().toDateString().slice(0,10)}, ${new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}. ${night?'Night, rain outside, desk lamps on':'Day, ceiling lights on'}. They are ${whereIs(P.x,P.z)}, ${P.sit?'sitting down':'standing'}, in a ${ho0.toLowerCase()} hoodie. You are ${who.seat?'sitting down':who===CL&&CL.mode==='follow'?'walking around with them':'standing'} ${whereIs(who.x,who.z)}. Nearby: ${w.join(', ')||'nobody else'}. Their levels: ${SK.map(k=>k+' '+lv(xp[k])).join(', ')}.]`};
+const scene=who=>{const w=ALL.filter(n=>n!==who&&Math.hypot(n.x-P.x,n.z-P.z)<4).map(n=>n.o.n==='Security'?'the security guard':n.o.n);return`[${new Date().toDateString().slice(0,10)}, ${new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}. ${night?'Night, rain outside, desk lamps on':'Day, ceiling lights on'}. They are ${whereIs(P.x,P.z)}, ${P.sit?'sitting down':'standing'}, in a ${ho0.toLowerCase()} hoodie. You are ${who.seat?'sitting down':who===CL&&CL.mode==='follow'?'walking around with them':'standing'} ${whereIs(who.x,who.z)}. Nearby: ${w.join(', ')||'nobody else'}.${F.size?` ${F.size} of their friends ${F.size>1?'are':'is'} visiting the office too.`:''} Their levels: ${SK.map(k=>k+' '+lv(xp[k])).join(', ')}.]`};
 const err=(k,pose,x,z,ry,fn,t=4)=>{CL.task={x,z,ry,pose,fn,t}};
 const DO={follow(){CL.mode='follow'},stay(){CL.mode='stay'},desk(){CL.mode='desk'},lights_on(){setNight(false)},lights_off(){setNight(true)},wave(){mood('wave',3)},dance(){mood('dance',7)},
   coffee(){err(0,'sip',-11.4,-7.65,PI,()=>beep(240,.2,'sine',420),6)},can(){err(0,'idle',-11.7,-5.3,-PI/2,()=>{wob[0].v+=3;thud(.7,70);dropCan()},1.5)},couch(){err(0,'hips',6,-4.7,-PI/2,null,8)},
@@ -190,7 +191,7 @@ function showTv(text,look=true){ const c=readTv(text);if(c===null)return;if(!c)r
 TVS.forEach((v,i)=>use(v.x+Math.sin(v.ry)*(i?1.5:.95),v.z+Math.cos(v.ry)*(i?1.5:.95),i?1.3:1.5,'Look at the TV',()=>{tvOn=tvOn?null:v}).who=2);
 (document.fonts?.ready||Promise.resolve()).then(()=>{try{const c=JSON.parse(localStorage.getItem('nightshift-tv'));if(c)drawTv(c)}catch(e){}});
 /* ---------- mouse look. Takes the cursor while you walk; if the page is not allowed to, moving the mouse still looks around ---------- */
-let hover=false,edge=0;const locked=()=>document.pointerLockElement===$('c'),looking=()=>playing&&!talking&&(locked()||hover),anyOpen=()=>$('menu').open||$('stats').open;
+let hover=false,edge=0;const locked=()=>document.pointerLockElement===$('c'),looking=()=>playing&&!talking&&(locked()||hover),anyOpen=()=>$('menu').open||$('stats').open||$('pal').open||!$('shout').hidden;
 function lock(){ if(!playing||talking||anyOpen()||locked()||document.body.classList.contains('touch'))return;try{const p=$('c').requestPointerLock?.();p?p.catch?.(()=>hover=true):$('c').requestPointerLock||(hover=true)}catch(e){hover=true} }
 function unlock(){ edge=0;if(locked())document.exitPointerLock() }
 document.addEventListener('pointerlockchange',()=>{if(locked()){hover=false;drag=null}});document.addEventListener('pointerlockerror',()=>hover=true);
@@ -253,7 +254,7 @@ for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(stick?.
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.0012),.45,1.7)},{passive:false});
 if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
 $('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump()});$('jump').onclick=e=>{if(!e.detail)jump()};
-for(const n of['pointerdown','pointerup','pointercancel','pointerleave'])$('run').addEventListener(n,e=>{e.preventDefault();runK=n==='pointerdown';$('run').classList.toggle('on',runK)});$('pose').onclick=()=>{strike();$('c').focus()};let pk=0;function strike(){if(!playing||P.sit||!P.gr)return;P.busy=null;P.posed=['hips','think','cross'][pk++%3];P.sv=1.5}
+for(const n of['pointerdown','pointerup','pointercancel','pointerleave'])$('run').addEventListener(n,e=>{e.preventDefault();runK=n==='pointerdown';$('run').classList.toggle('on',runK)});$('pose').onclick=()=>{strike();$('c').focus()};let pk=0;function strike(){if(!playing||P.sit||!P.gr)return;P.busy=null;P.posed=['hips','think','cross','wave','dance'][pk++%5];P.sv=1.5}
 $('act').onclick=()=>{doAct();if(!$('menu').open)$('c').focus()};
 function stand(){const s=P.sit;s.o.by=null;P.sit=null;P.x=s.ex;P.z=s.ez;P.y=0;P.vy=0;P.gr=true;P.sv=2}
 function jump(){if(!playing)return;P.posed=null;P.busy=null;if(P.sit)return stand();if(P.air<.12&&P.vy<=.1){P.vy=5.6;P.gr=false;P.air=1;P.sv=4}}
@@ -295,7 +296,7 @@ function tick(dt){ t+=dt;
   you.ph=P.ph;you.sq=P.sq;you.pose=!playing?'wave':P.sit?(P.sit.o.p==='type'?'type':'idle'):P.busy?.kind||P.posed||'idle';
   {let b=3,m=null;if(playing)for(const n of ALL){const d=Math.hypot(n.x-P.x,n.z-P.z);if(d<b){b=d;m=n}}m?lookAt(you,P.ry,m.x-P.x,m.z-P.z):you.look=playing?Math.sin(t*.5)*.3:0}
   pose(you,dt,{w:clamp(v/2.2,0,1.2),up:!P.gr&&!P.sit,sit:!!P.sit,run:running&&v>2.8});me.position.set(P.x,P.y,P.z);me.rotation.y=P.ry;
-  crowd(dt);
+  crowd(dt);friends(dt);
   near=null;if(talking);else if(P.sit)near={label:'Stand up'};else if(playing&&!P.busy){let best=9;for(const u of uses){const d=Math.hypot(P.x-u.x,P.z-u.z)/u.r+(u.who||0)*.12;if(d<1&&d<best&&P.y<.6&&los(P.x,P.z,u.x,u.z)){best=d;near=u}}}
   const lb=near?.label||'';if($('act').dataset.l!==lb){$('act').dataset.l=lb;$('act').hidden=!lb;$('act').lastChild.textContent=lb}
   for(const q of wob){q.v+=(-260*q.y-6*q.v)*dt;q.y+=q.v*dt;q.g.rotation.z=q.y*.35}
@@ -328,14 +329,9 @@ function tick(dt){ t+=dt;
 const O3c=new T.Color();
 function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);const q=R.getDrawingBufferSize(new T.Vector2());rt.setSize(q.x,q.y);const k=Math.max(1,q.y/1000);PM.uniforms.px.value.set(k/q.x,k/q.y);cam.aspect=w/h;cam.updateProjectionMatrix();if(!playing)lineup()}
 addEventListener('resize',size);size();
-function draw(){PM.uniforms.n.value=nk;PM.uniforms.t.value=t%7;PM.uniforms.ex.value=lerp(.92,1.12,nk);R.setRenderTarget(rt);R.render(S,cam);R.setRenderTarget(null);R.render(PS,PC)}
+function draw(){PM.uniforms.n.value=nk;PM.uniforms.t.value=t%7;PM.uniforms.ex.value=lerp(.92,1.12,nk);R.setRenderTarget(rt);R.render(S,cam);R.setRenderTarget(null);R.render(PS,PC);tags()}
 function loop(n){const dt=Math.min(.05,(n-last)/1000||.016);last=n;for(let r=dt;r>.0001;r-=1/60)tick(Math.min(r,1/60));draw();requestAnimationFrame(loop)}
 function begin(d){if(d?.h){wear(d.h);if(d.d)setNight(false);if(d.p){go();P.x=d.p[0];P.z=d.p[1]}}$('load').remove();requestAnimationFrame(loop)}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({h:ho0,d:!night,p:playing?[P.x,P.z]:null}));
 hot?.ready?hot.ready(begin):begin(hot?.data);
 window.office={threads,showTv,TVS,set tvOn(v){tvOn=v},get tvOn(){return tvOn},get look(){return{yaw:yawT,el:elT,hover,locked:locked()}},CL,DO,xp,gain,chat,ask,get turns(){return turns},G,W,ALL,SP,P,uses,go,tick,draw,cam,R,S,cols,keys,shut,route,sitAt,setNight,set yaw(v){yaw=yawT=v},set el(v){el=elT=v}};
-}
-}
-</script>
-</body>
-</html>

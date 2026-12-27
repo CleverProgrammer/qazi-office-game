@@ -6,8 +6,14 @@
 // Uses the CLI's own Claude plan login. API keys are stripped, and if the CLI ever reports that it would
 // bill an API key, the office refuses to talk.
 const http=require('http'),fs=require('fs'),os=require('os'),path=require('path'),crypto=require('crypto'),{spawn,execFile}=require('child_process');
-const HOME=os.homedir(), PORT=+process.env.PORT||4190, MODEL=process.env.OFFICE_MODEL||'claude-opus-5-6', EFFORT=process.env.OFFICE_EFFORT||'medium', MODE=process.env.OFFICE_MODE||'auto';
-const FOLDER=process.env.OFFICE_FOLDER||[path.join(HOME,'github/poppy-lp-v2'),HOME].find(f=>fs.existsSync(f));
+const HOME=os.homedir(), PORT=+process.env.PORT||4190, EFFORT=process.env.OFFICE_EFFORT||'medium';
+// On Qazi's Mac everyone starts in his main repo, in auto mode. On a friend's computer they start in the home folder, on the
+// friend's own default model, and ask before they do things.
+const REPO=path.join(HOME,'github/poppy-lp-v2'), MINE=fs.existsSync(REPO), FOLDER=process.env.OFFICE_FOLDER||(MINE?REPO:HOME), MODE=process.env.OFFICE_MODE||(MINE?'auto':'manual'), MODEL=process.env.OFFICE_MODEL||(MINE?'claude-opus-5-6':'');
+const PLACE=`\nYou start in the folder ${FOLDER}${FOLDER===REPO?', their main business repo. Their other projects sit next to it':''}.`;
+// node server.js <office code> opens a friend's office
+const CODE=(process.argv.slice(2).find(a=>/^[a-z0-9]{4}(-[a-z0-9]{4}){2}$/i.test(a))||'').toLowerCase(), URL0=`http://127.0.0.1:${PORT}/`+(CODE?'?join='+CODE:'');
+const show=()=>{if(CODE||process.argv.includes('--open'))spawn(process.platform==='darwin'?'open':'xdg-open',[URL0]).on('error',()=>console.log('Open this in your browser: '+URL0))};
 const BIN=process.env.CLAUDE_BIN||[path.join(HOME,'.local/bin/claude'),'/opt/homebrew/bin/claude','/usr/local/bin/claude'].find(f=>fs.existsSync(f))||'claude';
 const env={...process.env}; for(const k of Object.keys(env)) if(/^(ANTHROPIC_|CLAUDE)/.test(k)&&k!=='CLAUDE_CONFIG_DIR') delete env[k];
 const SAVE=process.env.OFFICE_SAVE||path.join(HOME,'.night-shift-levels.json'), SESS=SAVE.replace(/(-levels)?\.json$/,'')+'-sessions.json';
@@ -28,7 +34,7 @@ const base=f=>path.basename(String(f||''));
 function step(t,i){ i=i||{}; const s=t==='Bash'?i.description||i.command:t==='Read'?'Reading '+base(i.file_path):/^(Edit|Write|NotebookEdit)$/.test(t)?'Editing '+base(i.file_path||i.notebook_path):/^(Grep|Glob)$/.test(t)?'Searching for '+i.pattern:t==='WebSearch'?'Searching the web for '+i.query:t==='WebFetch'?'Reading '+i.url:/^(Agent|Task)$/.test(t)?'Getting help: '+i.description:t==='ToolSearch'?'Finding the right tool':t.startsWith('mcp__')?'Using '+t.split('__').pop().replace(/[_-]/g,' '):t; return String(s).split('\n')[0].slice(0,140) }
 function start(who,system){ stop(who);
   const old=sids[who], sid=old||crypto.randomUUID();
-  const p=spawn(BIN,['-p','--input-format','stream-json','--output-format','stream-json','--include-partial-messages','--verbose',...(old?['--resume',old]:['--session-id',sid]),'--permission-mode',MODE,'--permission-prompt-tool','stdio','--disallowedTools','AskUserQuestion','EnterPlanMode','ExitPlanMode','--model',MODEL,'--effort',EFFORT,'--name','Office: '+who,'--append-system-prompt',system],{env,cwd:FOLDER});
+  const p=spawn(BIN,['-p','--input-format','stream-json','--output-format','stream-json','--include-partial-messages','--verbose',...(old?['--resume',old]:['--session-id',sid]),'--permission-mode',MODE,'--permission-prompt-tool','stdio','--disallowedTools','AskUserQuestion','EnterPlanMode','ExitPlanMode',...(MODEL?['--model',MODEL]:[]),'--effort',EFFORT,'--name','Office: '+who,'--append-system-prompt',system+PLACE],{env,cwd:FOLDER});
   const k=kids[who]={p,who,old,buf:'',err:'',asks:{},text:'',live:false};
   const mine=()=>kids[who]===k;
   p.stdout.setEncoding('utf8').on('data',d=>{k.buf+=d;const l=k.buf.split('\n');k.buf=l.pop();for(const s of l){let m;try{m=JSON.parse(s)}catch(_){continue} if(mine())hear(k,m)}});
@@ -61,7 +67,7 @@ async function send(who,body){ const {system,turns}=body, bad=kids[who]?null:awa
 /* ---------- the page and its door ---------- */
 // This door leads to full Claude Code, so only this page, on this Mac, gets through: right host, right origin, our header.
 const OK=new Set([`127.0.0.1:${PORT}`,`localhost:${PORT}`]);
-const CSP="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.160.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const CSP="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://cdn.jsdelivr.net/npm/peerjs@1.5.5/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const json=(res,o,c=200)=>res.writeHead(c,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify(o));
 const name=w=>typeof w==='string'&&/^[A-Za-z]{2,20}$/.test(w);
 const POSTS={
@@ -83,6 +89,6 @@ http.createServer((req,res)=>{
   if(u.pathname==='/jobs') return json(res,Object.keys(jobs));
   if(u.pathname==='/listen'){ const j=jobs[u.searchParams.get('who')];if(!j)return json(res,{},404);res.writeHead(200,{'content-type':'application/x-ndjson','cache-control':'no-store'});for(const m of j.log)res.write(JSON.stringify(m)+'\n');if(j.over)return res.end();j.ears.add(res);res.on('close',()=>j.ears.delete(res));return }
   res.writeHead(404).end();
-}).on('error',e=>{ if(e.code==='EADDRINUSE'){console.log('Night Shift is already open on http://127.0.0.1:'+PORT);if(process.argv.includes('--open'))spawn('open',['http://127.0.0.1:'+PORT]);process.exit(0)} throw e })
-.listen(PORT,'127.0.0.1',()=>{const u='http://127.0.0.1:'+PORT;console.log(`Night Shift is open: ${u}  (Ctrl+C closes it)\nEveryone works in ${FOLDER} with full Claude Code, ${MODE} mode.`);if(process.argv.includes('--open'))spawn('open',[u])});
+}).on('error',e=>{ if(e.code==='EADDRINUSE'){console.log('Night Shift is already open on '+URL0);show();return setTimeout(()=>process.exit(0),500)} throw e })
+.listen(PORT,'127.0.0.1',()=>{console.log(`Night Shift is open: ${URL0}  (Ctrl+C closes it)\nThe people in it are your own Claude Code, working in ${FOLDER}, ${MODE} mode.\nFriends you play with cannot see or use it.`);show()});
 for(const s of['SIGINT','SIGTERM','SIGHUP'])process.on(s,()=>{Object.keys(kids).forEach(stop);process.exit(0)});

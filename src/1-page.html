@@ -47,7 +47,7 @@ body:not(.playing) :is(#act,#pad,#help){display:none}
 #log{max-height:min(34vh,300px);overflow-y:auto;overscroll-behavior:contain;user-select:text;-webkit-user-select:text;font-size:17px;line-height:1.45}
 #log p{margin:0 0 9px;white-space:pre-wrap;overflow-wrap:anywhere}#log .me{color:#b3a68e}#log .cl::before{content:attr(data-n);font-weight:600;color:#e8906d}
 #chat form{display:flex;gap:8px;margin-top:4px}
-#q{flex:1;font:500 17px/1.2 Barlow,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--paper);border:0;border-radius:4px;padding:0 14px;min-height:46px}
+#chat #q{background:var(--paper)}#q{flex:1;font:500 17px/1.2 Barlow,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--paper);border:0;border-radius:4px;padding:0 14px;min-height:46px}
 #q:focus-visible{outline:3px solid #e8906d;outline-offset:2px}
 #chat button{padding:0 16px;box-shadow:none}#send{background:#d97757;color:#1b0f09}
 #chat button[hidden]{display:none}#stop{background:var(--red);color:#fff}
@@ -66,7 +66,20 @@ body:not(.playing) :is(#call,#lvl){display:none}
 .sk i{grid-column:1/-1;height:9px;border-radius:3px;background:#1b181526;overflow:hidden}.sk u{display:block;height:100%;background:#b3532f}
 #stats p{margin:16px 0 0;font-size:15px;line-height:1.4;color:#5d5445}
 @media(max-width:520px){.playing #say{top:calc(270px + env(safe-area-inset-top,0px))!important}}
-dialog{border:0;border-radius:4px;padding:24px 26px 26px;width:min(92vw,420px);color:var(--ink);background:var(--paper);box-shadow:0 14px 40px #000a}
+#tags div{position:fixed;left:0;top:0;width:max-content;max-width:240px;text-align:center;pointer-events:none;will-change:transform}
+#tags b{display:inline-block;font-weight:600;font-size:15px;line-height:1.2;background:#14110fc9;border-radius:3px;padding:3px 8px}#tags i{display:block;font-style:normal;font-size:13px;color:#e6d5b2;text-shadow:0 1px 3px #000,0 0 6px #000}
+#tags p{margin:0 0 7px;background:var(--paper);color:var(--ink);font-size:17px;line-height:1.3;border-radius:5px;padding:7px 12px;overflow-wrap:anywhere}#tags :empty{display:none}
+#party{position:fixed;left:18px;bottom:112px;width:min(300px,60vw);font-size:16px;line-height:1.35;text-shadow:0 1px 3px #000;pointer-events:none}#party p{margin:5px 0 0;overflow-wrap:anywhere}#party b{font-weight:600;color:#f0b48f}
+#shout{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(30px + env(safe-area-inset-bottom,0px));width:min(94vw,520px);display:flex;gap:8px}#shout[hidden]{display:none}
+.shouting #act,.talking #party{display:none!important}
+input{flex:1;font:500 17px/1.2 Barlow,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:#fff;border:0;border-radius:4px;padding:0 14px;min-height:46px;width:100%}input:focus-visible{outline:3px solid #e8906d;outline-offset:2px}
+#side button[hidden],#pal [hidden]{display:none}
+#pal label{display:block;font-weight:600;margin:0 0 6px}#pal p{margin:0 0 14px}#pal section{margin-top:20px}#pal .sm{font-size:15px;color:#5d5445;margin:12px 0 0}
+#looks{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px}#looks button{margin:0;padding:0;min-height:44px;background:linear-gradient(var(--h) 0 38%,var(--s) 38%)}#looks button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+#pal pre{margin:0;padding:12px 13px;background:#1b181512;border-radius:4px;font:500 14px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#pal button.lite{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px #1b181566;margin-top:10px}#pal .go{display:flex;gap:8px}#pal .go button{width:auto;margin:0}
+#who{list-style:none;margin:14px 0 0;padding:0}#who li{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:600}#who button{width:auto;margin:0;min-height:36px;padding:0 12px;font-size:14px}
+dialog{max-height:92vh;overflow:auto;border:0;border-radius:4px;padding:24px 26px 26px;width:min(92vw,420px);color:var(--ink);background:var(--paper);box-shadow:0 14px 40px #000a}
 dialog::backdrop{background:#0007}
 dialog h2{margin:0 0 14px;font:700 32px/1 "Barlow Condensed","Arial Narrow",sans-serif}
 dialog button{background:var(--ink);color:var(--paper);box-shadow:none;width:100%;margin-top:20px}
@@ -81,11 +94,14 @@ dialog button{background:var(--ink);color:var(--paper);box-shadow:none;width:100
 <body>
 <p id="load">Waiting for the elevator…</p>
 <canvas id="c" tabindex="0" aria-label="3D office. Move with the arrow keys or W A S D, jump with space, use things with E."></canvas>
+<div id="tags" aria-hidden="true"></div>
 <header>
   <div><h1 class="tape">Night shift</h1><p id="tag">Nothing to do. Nowhere to be. Walk around.</p></div>
-  <div id="side"><button id="snd" type="button" aria-pressed="true">Sound on</button><button id="lit" type="button" aria-pressed="false">Lights on</button><button id="call" type="button">Talk to Claude</button><button id="lvl" type="button">Level 1</button></div>
+  <div id="side"><button id="snd" type="button" aria-pressed="true">Sound on</button><button id="lit" type="button" aria-pressed="false">Lights on</button><button id="call" type="button">Talk to Claude</button><button id="lvl" type="button">Level 1</button><button id="pals" type="button" hidden>Friends</button><button id="yell" type="button" hidden>Say something: Y</button></div>
 </header>
 <div id="say" role="status"></div>
+<div id="party" role="log" aria-label="What people in the room said"></div>
+<form id="shout" hidden><input id="shoutQ" maxlength="200" autocomplete="off" aria-label="Say something to everyone here" placeholder="Say something to everyone here"><button>Say it</button></form>
 <p id="help">Walk: arrows or WASD. Run: hold shift<br>Talk to Claude: T. Levels: L. Pose: Q. Jump: space<br>Look: mouse. Use: E or click. Get your cursor back: Esc</p>
 <button id="act" type="button" hidden><kbd>E</kbd><span></span></button>
 <div id="stick"><i></i></div>
@@ -96,5 +112,10 @@ dialog button{background:var(--ink);color:var(--paper);box-shadow:none;width:100
 <dialog id="stats" aria-labelledby="stT"><h2 id="stT">Level 1</h2><div id="bars"></div><p>Work on something real with anyone here and the skill it belongs to goes up.</p><button id="stOk" type="button">Back to work</button></dialog>
 <dialog id="menu" aria-labelledby="mt"><h2 id="mt">Coat rack</h2><div class="row" id="hood"></div><button id="done" type="button">Wear it</button></dialog>
 
+<dialog id="pal" aria-labelledby="palT"><h2 id="palT">Play with friends</h2>
+<label for="myName">Your name</label><input id="myName" maxlength="16" autocomplete="off" placeholder="What friends see over your head"><div id="looks" role="group" aria-label="How you look"></div>
+<section id="palOff"><button id="host" type="button">Open my office to friends</button><p class="sm">Or go to a friend's office. Paste the code they sent you.</p><form class="go" id="joinF" style="margin-top:8px"><input id="code" autocomplete="off" spellcheck="false" aria-label="Office code" placeholder="Office code"><button>Join</button></form></section>
+<section id="palOn" hidden><p id="palS"></p><div id="inv"><pre id="invT" tabindex="0"></pre><button id="copy" type="button">Copy invite</button></div><ul id="who"></ul><button id="leave" class="lite" type="button"></button></section>
+<p class="sm" id="palE" role="alert"></p><button id="palOk" class="lite" type="button">Back to the office</button></dialog>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
 <script>
