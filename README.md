@@ -19,7 +19,7 @@ The private link, https://claude.ai/artifact/RUCgGaqGMHt8hW9hGYqbTb, is the same
 - They start in `~/github/poppy-lp-v2` (change it with `OFFICE_FOLDER`) and follow the same CLAUDE.md, settings and connected apps as any Claude Code session there.
 - Permission mode is auto: routine things happen, and anything Claude Code wants a yes for shows up as Allow / No in that person's chat. `OFFICE_MODE=manual` asks far more often.
 - Walk away and they keep working. They call out when they have an answer or need an OK. Reloading the page loses nothing. Closing the server stops them.
-- Each person keeps one session until you press New chat. Session ids are in `~/.night-shift-sessions.json`.
+- Every chat is kept for good, one file each, in `~/.night-shift-chats`. New chat starts another one and keeps the old one. Press C or click **Chats** to see them all, search every word, open one and carry on where it stopped (each chat has its own Claude Code session).
 
 ![Susan asks before writing a file](screenshots/susan-asks-before-writing-a-file.jpg)
 
@@ -48,5 +48,6 @@ Players connect directly to the host, so they can see each other's IP address li
 
 - `src/` is the page in three pieces. Edit there, then `npm run build` to make `index.html`.
 - `server.js` serves the page and runs the CLI. It leads to full Claude Code, so it only answers this page on this Mac: it listens on 127.0.0.1 and checks host, origin and a header. `OFFICE_MODEL` and `OFFICE_EFFORT` change the model (default: claude-opus-5-6, medium).
-- `src/4-friends.js` is everything about playing together. It checks all that comes in and never passes any of it to Claude or the server.
+- `src/4-all-chats.js` is the Chats screen and how chats are loaded and kept.
+- `src/5-friends.js` is everything about playing together. It checks all that comes in and never passes any of it to Claude or the server.
 - `candy-version/` is the first one, a stealing game in a cake office.

@@ -18,35 +18,40 @@ const URL0=`http://127.0.0.1:${PORT}/`+(CODE?'?'+go:'');
 const show=()=>{if(CODE||process.argv.includes('--open')||process.env.npm_command==='exec')spawn(process.platform==='darwin'?'open':'xdg-open',[URL0]).on('error',()=>console.log('Open this in your browser: '+URL0))};
 const BIN=process.env.CLAUDE_BIN||[path.join(HOME,'.local/bin/claude'),'/opt/homebrew/bin/claude','/usr/local/bin/claude'].find(f=>fs.existsSync(f))||'claude';
 const env={...process.env}; for(const k of Object.keys(env)) if(/^(ANTHROPIC_|CLAUDE)/.test(k)&&k!=='CLAUDE_CONFIG_DIR') delete env[k];
-const SAVE=process.env.OFFICE_SAVE||path.join(HOME,'.night-shift-levels.json'), SESS=SAVE.replace(/(-levels)?\.json$/,'')+'-sessions.json';
+const SAVE=process.env.OFFICE_SAVE||path.join(HOME,'.night-shift-levels.json'), BASE=SAVE.replace(/(-levels)?\.json$/,''), SESS=BASE+'-sessions.json', CHATS=BASE+'-chats';
 const SIGNIN='My phone line to the CLI is signed out. In Terminal run: claude auth login   Then talk to me again.';
 const NOKEY='The CLI wanted to use an API key, and that would cost tokens, so I stopped. In Terminal run: claude auth login --claudeai';
 const write=(f,s)=>{fs.writeFileSync(f+'.new',s,{mode:0o600});fs.renameSync(f+'.new',f)};
-let sids={}; try{sids=JSON.parse(fs.readFileSync(SESS,'utf8'))}catch(_){}
-const keepSids=()=>write(SESS,JSON.stringify(sids));
+// Every chat ever, one file each: {id, who, sid (its Claude Code session), last, turns:[{role, content, said, at}]}. Nothing here is ever deleted.
+const db=new Map(); fs.mkdirSync(CHATS,{recursive:true,mode:0o700});
+for(const f of fs.readdirSync(CHATS)) if(f.endsWith('.json')) try{const c=JSON.parse(fs.readFileSync(path.join(CHATS,f),'utf8'));if(c.id&&c.who&&Array.isArray(c.turns))db.set(c.id,c)}catch(_){console.log('Could not read the chat '+f+', left it alone.')}
+const keepChat=c=>{if(c.turns.length)write(path.join(CHATS,c.id+'.json'),JSON.stringify(c))};
+let old={}; try{old=JSON.parse(fs.readFileSync(SESS,'utf8'))}catch(_){} // sessions from before chats were kept, handed over in /import
 
 const auth=()=>new Promise(done=>execFile(BIN,['auth','status'],{env,cwd:FOLDER,timeout:15000},(e,out)=>{try{const s=JSON.parse(out);done(s.loggedIn?(/api.?key|console|bedrock|vertex|foundry/i.test(s.authMethod+' '+s.apiProvider)?NOKEY:null):SIGNIN)}catch(_){done(e&&e.code==='ENOENT'?'I cannot find the claude command on this Mac.':SIGNIN)}}));
 
 /* ---------- one Claude Code per person ---------- */
 const kids=Object.create(null), jobs=Object.create(null); // jobs[who] = everything that happened since your last message, so a reload can catch up
-const note=(who,o)=>{const j=jobs[who];if(!j||j.over)return;j.log.push(o);if(o.done||o.error)j.over=true;for(const r of j.ears){r.write(JSON.stringify(o)+'\n');if(j.over)r.end()}if(j.over)j.ears.clear()};
+const note=(who,o)=>{const j=jobs[who];if(!j||j.over)return;j.log.push(o);if(o.t)j.text+=o.t;
+  if(o.done||o.error){j.over=true;const c=db.get(j.body.chat);if(c){if(j.text.trim())c.turns.push({role:'assistant',content:j.text,at:Date.now()});else c.turns.pop();c.last=Date.now();if(c.turns.length)keepChat(c);else db.delete(c.id)}}
+  for(const r of j.ears){r.write(JSON.stringify(o)+'\n');if(j.over)r.end()}if(j.over)j.ears.clear()};
 const tell=(k,o)=>k.p.stdin.write(JSON.stringify(o)+'\n');
 function stop(who){ const k=kids[who];if(!k)return;delete kids[who];clearTimeout(k.idle);k.p.kill() }
 const base=f=>path.basename(String(f||''));
 function step(t,i){ i=i||{}; const s=t==='Bash'?i.description||i.command:t==='Read'?'Reading '+base(i.file_path):/^(Edit|Write|NotebookEdit)$/.test(t)?'Editing '+base(i.file_path||i.notebook_path):/^(Grep|Glob)$/.test(t)?'Searching for '+i.pattern:t==='WebSearch'?'Searching the web for '+i.query:t==='WebFetch'?'Reading '+i.url:/^(Agent|Task)$/.test(t)?'Getting help: '+i.description:t==='ToolSearch'?'Finding the right tool':t.startsWith('mcp__')?'Using '+t.split('__').pop().replace(/[_-]/g,' '):t; return String(s).split('\n')[0].slice(0,140) }
-function start(who,system){ stop(who);
-  const old=sids[who], sid=old||crypto.randomUUID();
+function start(c,system){ const who=c.who; stop(who);
+  const old=c.sid, sid=old||crypto.randomUUID();
   const p=spawn(BIN,['-p','--input-format','stream-json','--output-format','stream-json','--include-partial-messages','--verbose',...(old?['--resume',old]:['--session-id',sid]),'--permission-mode',MODE,'--permission-prompt-tool','stdio','--disallowedTools','AskUserQuestion','EnterPlanMode','ExitPlanMode',...(MODEL?['--model',MODEL]:[]),'--effort',EFFORT,'--name','Office: '+who,'--append-system-prompt',system+PLACE],{env,cwd:FOLDER});
-  const k=kids[who]={p,who,old,buf:'',err:'',asks:{},text:'',live:false};
+  const k=kids[who]={p,who,chat:c.id,old,buf:'',err:'',asks:{},text:'',live:false};
   const mine=()=>kids[who]===k;
   p.stdout.setEncoding('utf8').on('data',d=>{k.buf+=d;const l=k.buf.split('\n');k.buf=l.pop();for(const s of l){let m;try{m=JSON.parse(s)}catch(_){continue} if(mine())hear(k,m)}});
   p.stderr.setEncoding('utf8').on('data',d=>k.err=(k.err+d).slice(-800));
   p.stdin.on('error',()=>{});
   p.on('error',()=>{if(mine()){delete kids[who];note(who,{error:'I cannot start the claude command on this Mac.'})}});
   p.on('exit',()=>{ if(!mine())return;delete kids[who];const j=jobs[who];
-    if(old&&!k.live&&j&&!j.over&&!j.again){j.again=true;delete sids[who];keepSids();return send(who,j.body)} // that session is gone, start a new one
+    if(old&&!k.live&&j&&!j.over&&!j.again){j.again=true;delete c.sid;return send(who,j.body)} // that session is gone, start a new one
     note(who,{error:/log.?in|auth/i.test(k.err)?SIGNIN:'The CLI hung up on me. Try again.'}) });
-  if(!old){sids[who]=sid;keepSids()} return k }
+  if(!old){c.sid=sid;keepChat(c)} return k }
 function hear(k,m){ const who=k.who;
   if(m.type==='system'&&m.subtype==='init'){k.live=true;if(m.apiKeySource&&m.apiKeySource!=='none'){stop(who);note(who,{error:NOKEY})}return}
   if(m.parent_tool_use_id)return;
@@ -60,8 +65,8 @@ function hear(k,m){ const who=k.who;
   if(m.type==='control_cancel_request'){delete k.asks[m.request_id];note(who,{answered:m.request_id});return}
   if(m.type==='result'){ const cut=k.cut;k.cut=false;k.asks={};clearTimeout(k.cutT);const t=String(m.result||(m.errors||[]).join(' ')||'');
     note(who,cut?{done:1,stopped:1}:m.is_error?{error:/log.?in|authenticat/i.test(t)?SIGNIN:t.slice(0,400)||'Something went wrong in the CLI.'}:{done:1}) } }
-async function send(who,body){ const {system,turns}=body, bad=kids[who]?null:await auth(); if(bad)return note(who,{error:bad}); if(jobs[who]?.body!==body)return;
-  const fresh=!sids[who], k=kids[who]||start(who,system), before=turns.slice(0,-1); let text=turns.at(-1).content;
+async function send(who,body){ const {system}=body, c=db.get(body.chat); if(kids[who]&&kids[who].chat!==c.id)stop(who); const bad=kids[who]?null:await auth(); if(bad)return note(who,{error:bad}); if(jobs[who]?.body!==body)return;
+  const fresh=!c.sid, k=kids[who]||start(c,system), before=c.turns.slice(-41,-1); let text=c.turns.at(-1).content;
   if(fresh&&before.length) text='Your conversation so far:\n\n'+before.map(m=>(m.role==='user'?'Them: ':'You: ')+m.content).join('\n\n')+'\n\nTheir new message:\n\n'+text;
   k.text='';clearTimeout(k.idle);const nap=()=>k.idle=setTimeout(()=>{if(kids[who]!==k)return;if(jobs[who]&&!jobs[who].over)return nap();stop(who)},30*60e3);nap();
   tell(k,{type:'user',message:{role:'user',content:[{type:'text',text}]}}) }
@@ -71,13 +76,14 @@ async function send(who,body){ const {system,turns}=body, bad=kids[who]?null:awa
 const OK=new Set([`127.0.0.1:${PORT}`,`localhost:${PORT}`]);
 const CSP="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://cdn.jsdelivr.net/npm/peerjs@1.5.5/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const json=(res,o,c=200)=>res.writeHead(c,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify(o));
-const name=w=>typeof w==='string'&&/^[A-Za-z]{2,20}$/.test(w);
+const name=w=>typeof w==='string'&&/^[A-Za-z]{2,20}$/.test(w), chatId=s=>typeof s==='string'&&/^[a-z0-9-]{8,40}$/.test(s);
+const turn=m=>m&&typeof m.content==='string'&&(m.role==='assistant'||m.role==='user'&&typeof m.said==='string')?{role:m.role,content:m.content,...(m.role==='user'?{said:m.said}:{}),...(Number.isFinite(m.at)?{at:m.at}:{})}:null;
 const POSTS={
-  '/talk'(b,res){ if(!name(b.who)||typeof b.system!=='string'||!Array.isArray(b.turns)||b.turns.at(-1)?.role!=='user')return json(res,{},400); if(jobs[b.who]&&!jobs[b.who].over)return json(res,{busy:1},409); jobs[b.who]={log:[],ears:new Set(),over:false,body:b};send(b.who,b).catch(()=>note(b.who,{error:'I tripped over a cable. Try again.'}));json(res,{ok:1}) },
+  '/talk'(b,res){ const m=turn(b.turn),had=db.get(b.chat);if(!name(b.who)||!chatId(b.chat)||typeof b.system!=='string'||m?.role!=='user'||had&&had.who!==b.who)return json(res,{},400); if(jobs[b.who]&&!jobs[b.who].over)return json(res,{busy:1},409); const c=had||{id:b.chat,who:b.who,turns:[]};db.set(c.id,c);m.at=c.last=Date.now();c.turns.push(m);keepChat(c);jobs[b.who]={log:[],text:'',ears:new Set(),over:false,body:b};send(b.who,b).catch(()=>note(b.who,{error:'I tripped over a cable. Try again.'}));json(res,{ok:1}) },
   '/answer'(b,res){ const k=kids[b.who];if(!k||!(b.id in k.asks))return json(res,{},404);const input=k.asks[b.id];delete k.asks[b.id];tell(k,{type:'control_response',response:{subtype:'success',request_id:b.id,response:b.ok===true?{behavior:'allow',updatedInput:input}:{behavior:'deny',message:'They said no to this one. Do not try it another way, ask them what they want instead.'}}});note(b.who,{answered:b.id});json(res,{ok:1}) },
   '/stop'(b,res){ const k=kids[b.who];if(k){k.cut=true;tell(k,{type:'control_request',request_id:crypto.randomUUID(),request:{subtype:'interrupt'}});k.cutT=setTimeout(()=>{if(kids[b.who]===k&&k.cut){stop(b.who);note(b.who,{done:1,stopped:1})}},5000)}else note(b.who,{done:1,stopped:1});json(res,{ok:1}) },
   '/got'(b,res){ if(jobs[b.who]?.over)delete jobs[b.who];json(res,{ok:1}) },
-  '/reset'(b,res){ if(!name(b.who))return json(res,{},400);stop(b.who);note(b.who,{done:1,stopped:1});delete jobs[b.who];delete sids[b.who];keepSids();json(res,{ok:1}) },
+  '/import'(b,res){ const t=Array.isArray(b.turns)?b.turns.map(turn).filter(Boolean):[];if(!name(b.who)||!chatId(b.chat)||!t.length)return json(res,{},400);if(!db.has(b.chat)){const c={id:b.chat,who:b.who,turns:t,last:t.at(-1).at||Date.now()};if(old[b.who]&&![...db.values()].some(q=>q.sid===old[b.who]))c.sid=old[b.who];db.set(c.id,c);keepChat(c)}json(res,{ok:1}) },
   '/save'(b,res){ write(SAVE,JSON.stringify(b).slice(0,2000));json(res,{ok:1}) } };
 http.createServer((req,res)=>{
   if(!OK.has(req.headers.host)) return res.writeHead(403).end();
@@ -88,7 +94,8 @@ http.createServer((req,res)=>{
   if(u.pathname==='/') return fs.readFile(path.join(__dirname,'index.html'),(e,d)=>e?res.writeHead(500).end():res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':CSP,'x-content-type-options':'nosniff'}).end(d));
   if(!ours) return res.writeHead(u.pathname==='/favicon.ico'?204:403).end();
   if(u.pathname==='/save') return fs.readFile(SAVE,'utf8',(e,d)=>e&&e.code!=='ENOENT'?json(res,{},500):res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(d||'{}'));
-  if(u.pathname==='/jobs') return json(res,Object.keys(jobs));
+  if(u.pathname==='/jobs') return json(res,Object.entries(jobs).map(([who,j])=>({who,chat:j.body.chat})));
+  if(u.pathname==='/chats') return json(res,[...db.values()].map(({id,who,last,turns})=>({id,who,last,turns})));
   if(u.pathname==='/listen'){ const j=jobs[u.searchParams.get('who')];if(!j)return json(res,{},404);res.writeHead(200,{'content-type':'application/x-ndjson','cache-control':'no-store'});for(const m of j.log)res.write(JSON.stringify(m)+'\n');if(j.over)return res.end();j.ears.add(res);res.on('close',()=>j.ears.delete(res));return }
   res.writeHead(404).end();
 }).on('error',e=>{ if(e.code==='EADDRINUSE'){console.log('Night Shift is already open on '+URL0);show();return setTimeout(()=>process.exit(0),500)} throw e })
