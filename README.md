@@ -1,6 +1,6 @@
 # Night Shift
 
-A cozy cartoon office at night that you just walk around in. Everyone in it is Claude under the hood.
+A cozy cartoon office at night that you just walk around in. Everyone in it is Claude or GPT under the hood.
 
 ![Susan puts a chart on the TV](screenshots/susan-puts-a-chart-on-the-tv.jpg)
 
@@ -11,6 +11,8 @@ npm start
 ```
 
 It opens http://127.0.0.1:4190. Nothing to install. Everyone is their own full Claude Code session: files, commands, the web, your connected apps. They work through the `claude` CLI on your Mac, signed in with your Claude plan (`claude auth login`). They count toward the plan's usage limits, not API tokens. API keys are removed before the CLI starts, and if it still reports one, the office refuses to talk.
+
+**GPT instead:** the same thing works with Codex, signed in with your ChatGPT plan (`codex login`). Click **Switch to GPT** under any chat and everyone thinks with GPT from then on. Open chats carry on. API keys are refused there too. In auto mode Codex works in its folder and its own reviewer checks anything beyond that; in manual mode it asks before it changes or runs things.
 
 The private link, https://claude.ai/artifact/RUCgGaqGMHt8hW9hGYqbTb, is the same page. There it asks Claude directly on the plan of whoever is signed in, so it needs no Mac, but it is chat, TV and levels only. No files, no commands.
 
@@ -27,13 +29,13 @@ The private link, https://claude.ai/artifact/RUCgGaqGMHt8hW9hGYqbTb, is the same
 
 1. Click **Friends**, put your name in, then **Open my office to friends**, and send them the link.
 2. They tap it, type a name and walk in. Nothing to install, phones work too. Up to 8 people. Press Y to say something to everyone in the room.
-3. When they talk to a coworker, the office offers to bring their own Claude. **Open my Claude** opens it with the message already typed (they press Enter), or **Copy for my agent** gives them the text to paste. Their Claude runs `npx -y github:CleverProgrammer/qazi-office-game <code>`, and a new tab puts them back in the same room with their Claude connected. That part needs a computer with Node and Claude Code.
+3. When they talk to a coworker, the office offers to bring their own AI. **Open my Claude** or **Open my GPT** opens it with the message already typed (they press Enter), or **Copy for my agent** gives them the text to paste. Their AI runs `npx -y github:CleverProgrammer/qazi-office-game <code> claude` (or `gpt`), and a new tab puts them back in the same room with their AI connected. That part needs a computer with Node and Claude Code or Codex.
 
-There is no "sign in with Claude" button because Anthropic does not let other sites run on someone's Claude plan. Claude Code on your own computer is the allowed way.
+There is no "sign in" button on the link because neither company lets a website run on a visitor's plan without approval. Claude Code or Codex on their own computer needs none.
 
 The link is https://cleverprogrammer.github.io/qazi-office-game/ (GitHub Pages, straight from main), so a push updates it.
 
-The coworkers are always each player's own Claude, on their own plan. On a friend's computer they start in the home folder and ask before they do things. Players share only names, looks, movement, who is talking to which coworker, and what players say to each other. Claude chats, the TV and files are never sent. Each player also has their own coworkers walking around and their own light switch.
+The coworkers are always each player's own Claude or GPT, on their own plan. On a friend's computer they start in the home folder and ask before they do things. Players share only names, looks, movement, who is talking to which coworker, and what players say to each other. Claude chats, the TV and files are never sent. Each player also has their own coworkers walking around and their own light switch.
 
 Players connect directly to the host, so they can see each other's IP address like in most peer-to-peer games. PeerJS's free public server introduces the computers to each other, and carries the traffic when two networks cannot connect directly. The code is the key to the room: anyone who has it can walk in while the office is open. **Send home** removes someone, and closing and opening the office makes a new code.
 
@@ -48,6 +50,7 @@ Players connect directly to the host, so they can see each other's IP address li
 
 - `src/` is the page in three pieces. Edit there, then `npm run build` to make `index.html`.
 - `server.js` serves the page and runs the CLI. It leads to full Claude Code, so it only answers this page on this Mac: it listens on 127.0.0.1 and checks host, origin and a header. `OFFICE_MODEL` and `OFFICE_EFFORT` change the model (default: claude-opus-5-6, medium).
+- `gpt.js` runs one person on Codex (`codex app-server`). `OFFICE_GPT_MODEL` changes the model (default: whatever Codex is set to).
 - `src/4-all-chats.js` is the Chats screen and how chats are loaded and kept.
 - `src/5-friends.js` is everything about playing together. It checks all that comes in and never passes any of it to Claude or the server.
 - `candy-version/` is the first one, a stealing game in a cake office.
