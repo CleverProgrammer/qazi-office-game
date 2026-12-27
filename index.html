@@ -59,12 +59,12 @@ body:not(.playing) :is(#act,#pad,#help){display:none}
 #okF{margin:9px 0 12px;padding:9px 11px;max-height:22vh;overflow:auto;background:#1b181512;border-radius:4px;font:500 13.5px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 #okbox div{display:flex;gap:8px}#chat #yes{background:var(--ink);color:var(--paper)}#chat #no{background:none;box-shadow:inset 0 0 0 2px #1b181566}
 #bring{margin:4px 0 12px;padding:14px 15px;border-radius:5px;background:var(--paper);color:var(--ink);font-size:16px;line-height:1.4}#bring b{font-size:18px;font-weight:600}#bring p{margin:4px 0 12px}#bring div{display:flex;flex-wrap:wrap;gap:8px}#bring #brS{margin:10px 0 0;font-size:15px;color:#5d5445}#bring #brS:empty{display:none}
-#chat #brGo{background:var(--ink);color:var(--paper)}#chat #brCopy{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px #1b181566}
+#chat #brGo{background:var(--ink);color:var(--paper)}#chat :is(#brCopy,#brNo){background:none;color:var(--ink);box-shadow:inset 0 0 0 2px #1b181566}
 #foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:4px;font-size:14px;color:#b3a68e}
 #chat #foot button{background:none;color:#ece2cc;min-height:44px;padding:0 4px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .touch #chat{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}.touch #log{max-height:24vh}
 .talking :is(#help,#pad,#act){display:none!important}.touch.talking header{visibility:hidden}
-body:not(.playing) :is(#call,#lvl){display:none}
+body:not(.playing) :is(#call,#lvl,#pals){display:none}.touch #yell span{display:none}
 #pop{position:fixed;left:50%;top:34%;transform:translate(-50%,16px);opacity:0;pointer-events:none;white-space:nowrap;font:700 34px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;color:#f6e9c8;text-shadow:0 2px 0 #14110f,0 0 14px #000;transition:opacity .2s,transform .5s cubic-bezier(.2,1.5,.4,1)}
 #pop.on{opacity:1;transform:translate(-50%,0)}#pop.big{font-size:58px;color:#ffc85c}.touch #pop{top:47%}.touch #pop.big{font-size:42px}
 .sk{display:grid;grid-template-columns:1fr auto;gap:5px 12px;margin-top:14px;font-size:16px}.sk b{font-weight:600}.sk span{color:#5d5445}
@@ -103,7 +103,7 @@ dialog button{background:var(--ink);color:var(--paper);box-shadow:none;width:100
 <div id="tags" aria-hidden="true"></div>
 <header>
   <div><h1 class="tape">Night shift</h1><p id="tag">Nothing to do. Nowhere to be. Walk around.</p></div>
-  <div id="side"><button id="snd" type="button" aria-pressed="true">Sound on</button><button id="lit" type="button" aria-pressed="false">Lights on</button><button id="call" type="button">Talk to Claude</button><button id="lvl" type="button">Level 1</button><button id="pals" type="button" hidden>Friends</button><button id="yell" type="button" hidden>Say something: Y</button></div>
+  <div id="side"><button id="snd" type="button" aria-pressed="true">Sound on</button><button id="lit" type="button" aria-pressed="false">Lights on</button><button id="call" type="button">Talk to Claude</button><button id="lvl" type="button">Level 1</button><button id="pals" type="button" hidden>Friends</button><button id="yell" type="button" hidden>Say something<span>: Y</span></button></div>
 </header>
 <div id="say" role="status"></div>
 <div id="party" role="log" aria-label="What people in the room said"></div>
@@ -113,7 +113,7 @@ dialog button{background:var(--ink);color:var(--paper);box-shadow:none;width:100
 <div id="stick"><i></i></div>
 <div id="pad"><button id="pose" type="button">Pose</button><button id="run" type="button">Run</button><button id="jump" type="button">Jump</button></div>
 <div id="start"><button id="go" type="button">Clock in</button><form id="walk" hidden><input id="walkN" maxlength="16" autocomplete="off" aria-label="Your name" placeholder="Your name"><button>Walk in</button></form></div>
-<section id="chat" hidden aria-label="Conversation"><div id="log" role="log" aria-live="polite"></div><p id="step" hidden></p><div id="okbox" hidden role="group" aria-labelledby="okT"><b id="okT"></b><p id="okW"></p><pre id="okF" tabindex="0"></pre><div><button id="yes" type="button">Allow</button><button id="no" type="button">No</button></div></div><div id="bring" hidden><b id="brT"></b><p id="brW"></p><div><button id="brGo" type="button">Open my Claude</button><button id="brCopy" type="button" class="lite">Copy for my agent</button></div><p id="brS" role="status"></p></div><form id="ask"><input id="q" aria-label="Say something" placeholder="Say something" autocomplete="off" maxlength="6000" enterkeyhint="send"><button id="send" type="submit">Send</button><button id="stop" type="button" hidden>Stop</button><button id="bye" type="button">Bye</button></form><div id="foot"><span id="via"></span><button id="fresh" type="button">New chat</button></div></section>
+<section id="chat" hidden aria-label="Conversation"><div id="log" role="log" aria-live="polite"></div><p id="step" hidden></p><div id="okbox" hidden role="group" aria-labelledby="okT"><b id="okT"></b><p id="okW"></p><pre id="okF" tabindex="0"></pre><div><button id="yes" type="button">Allow</button><button id="no" type="button">No</button></div></div><div id="bring" hidden><b id="brT"></b><p id="brW"></p><div><button id="brGo" type="button">Open my Claude</button><button id="brCopy" type="button" class="lite">Copy for my agent</button><button id="brNo" type="button" class="lite">Not now</button></div><p id="brS" role="status"></p></div><form id="ask"><input id="q" aria-label="Say something" placeholder="Say something" autocomplete="off" maxlength="6000" enterkeyhint="send"><button id="send" type="submit">Send</button><button id="stop" type="button" hidden>Stop</button><button id="bye" type="button">Bye</button></form><div id="foot"><span id="via"></span><button id="fresh" type="button">New chat</button></div></section>
 <div id="pop" role="status"></div>
 <dialog id="stats" aria-labelledby="stT"><h2 id="stT">Level 1</h2><div id="bars"></div><p>Work on something real with anyone here and the skill it belongs to goes up.</p><button id="stOk" type="button">Back to work</button></dialog>
 <dialog id="menu" aria-labelledby="mt"><h2 id="mt">Coat rack</h2><div class="row" id="hood"></div><button id="done" type="button">Wear it</button></dialog>
@@ -751,7 +751,7 @@ const SITE='https://cleverprogrammer.github.io/qazi-office-game/', tok=s=>typeof
 const Q=new URLSearchParams(location.search), KEY=tok(Q.get('me'))||tok(ss('ns-me'))||rand(4);ss('ns-me',KEY); // the same person in two tabs: the newer tab wins
 let door=codeOf(location.hash)||codeOf(Q.get('join')||'');
 // you came through somebody's link: just a name and one button
-function welcome(on){ $('walk').hidden=!on;$('go').hidden=on;$('walk').querySelector('button').disabled=false;if(on){$('tag').textContent='Your friend is inside. Put your name in and walk in.';$('walkN').value=$('myName').value} }
+function welcome(on){ $('walk').hidden=!on;$('go').hidden=on;$('walk').querySelector('button').disabled=false;if(on){$('tag').textContent='Your friend is inside. Walk in.';$('walkN').value=$('myName').value} }
 $('walk').onsubmit=e=>{e.preventDefault();$('myName').value=$('walkN').value;if(!txt($('walkN').value,16))return say('What do they call you?'),$('walkN').focus();named();ac();NET.was=false;if(!NET.peer){$('walk').querySelector('button').disabled=true;say('Knocking...',20000);join(door)}};$('walk').addEventListener('keydown',e=>e.stopPropagation());
 // the coworkers run on your own Claude Code, so bringing it means opening the office from your computer
 const cmd=()=>{const n=myName(),me=NET.code&&NET.mode?` ${NET.code}-${KEY}${/^[\p{L}\p{N}]+$/u.test(n)?` ${n} ${look0}`:''}`:'';return'npx -y github:CleverProgrammer/qazi-office-game'+me};
@@ -759,6 +759,7 @@ const forAgent=()=>`I am playing Night Shift, a little cartoon office game, and 
 function bring(){ const t=document.body.classList.contains('touch');$('bring').hidden=false;$('ask').hidden=$('fresh').hidden=true;$('via').textContent='';$('brS').textContent='';$('brT').textContent=`Bring your Claude to talk to ${who===G?'security':who.o.n}`;$('brW').textContent=t?'Everyone here thinks with your own Claude, and that part needs your computer. Open the same link there. Walking around works right here.':'Everyone here thinks with your own Claude, on your plan. No API key.';$('brGo').hidden=$('brCopy').hidden=t }
 // opens their Claude with the message typed in: the command line one, or the desktop app when nothing took the first link
 $('brGo').onclick=()=>{const q=encodeURIComponent(forAgent());let took=false;addEventListener('blur',()=>took=true,{once:true});location.href='claude-cli://open?q='+q;setTimeout(()=>{if(!took&&!document.hidden)location.href='claude://code/new?q='+q},1800);$('brS').textContent='Press Enter in the window that opens. A new tab brings you back here with your Claude. Nothing opened? Use Copy for my agent.'};
+$('brNo').onclick=()=>$('bye').click();
 $('brCopy').onclick=async()=>{try{await navigator.clipboard.writeText(forAgent());$('brS').textContent='Copied. Paste it to Claude Code. A new tab brings you back here with your Claude.'}catch(e){$('brS').textContent=forAgent()}};
 const invite=()=>SITE+'#'+NET.code;
 function roster(){ $('pals').textContent=F.size?`Friends (${F.size})`:'Friends';$('who').replaceChildren(...[...F].map(([id,f])=>{const l=document.createElement('li'),a=document.createElement('span');a.textContent=f.name;l.append(a);if(NET.mode==='host'){const b=document.createElement('button');b.type='button';b.className='lite';b.textContent='Send home';b.onclick=()=>{for(const c of NET.conns.values())if(c.pid===id){put(c,{k:'out'});NET.conns.delete(c.connectionId);setTimeout(()=>c.close(),300)}drop(id)};l.append(b)}return l})) }
