@@ -11,9 +11,11 @@ const HOME=os.homedir(), PORT=+process.env.PORT||4190, EFFORT=process.env.OFFICE
 // friend's own default model, and ask before they do things.
 const REPO=path.join(HOME,'github/poppy-lp-v2'), MINE=fs.existsSync(REPO), FOLDER=process.env.OFFICE_FOLDER||(MINE?REPO:HOME), MODE=process.env.OFFICE_MODE||(MINE?'auto':'manual'), MODEL=process.env.OFFICE_MODEL||(MINE?'claude-opus-5-6':'');
 const PLACE=`\nYou start in the folder ${FOLDER}${FOLDER===REPO?', their main business repo. Their other projects sit next to it':''}.`;
-// node server.js <office code> opens a friend's office
-const CODE=(process.argv.slice(2).find(a=>/^[a-z0-9]{4}(-[a-z0-9]{4}){2}$/i.test(a))||'').toLowerCase(), URL0=`http://127.0.0.1:${PORT}/`+(CODE?'?join='+CODE:'');
-const show=()=>{if(CODE||process.argv.includes('--open'))spawn(process.platform==='darwin'?'open':'xdg-open',[URL0]).on('error',()=>console.log('Open this in your browser: '+URL0))};
+// node server.js <office code>[-<who you are there>] [name] [look] opens a friend's office
+const ARG=process.argv.slice(2), CODE=ARG.find(a=>/^[a-z0-9]{4}(-[a-z0-9]{4}){2,3}$/i.test(a))||'', NAME=CODE&&ARG[ARG.indexOf(CODE)+1]||'', LOOK=CODE&&ARG[ARG.indexOf(CODE)+2]||'';
+const go=new URLSearchParams();if(CODE){go.set('join',CODE.slice(0,14).toLowerCase());if(CODE.length>14)go.set('me',CODE.slice(15).toLowerCase());if(/^[\p{L}\p{N}]{1,16}$/u.test(NAME))go.set('name',NAME);if(/^\d$/.test(LOOK))go.set('look',LOOK)}
+const URL0=`http://127.0.0.1:${PORT}/`+(CODE?'?'+go:'');
+const show=()=>{if(CODE||process.argv.includes('--open')||process.env.npm_command==='exec')spawn(process.platform==='darwin'?'open':'xdg-open',[URL0]).on('error',()=>console.log('Open this in your browser: '+URL0))};
 const BIN=process.env.CLAUDE_BIN||[path.join(HOME,'.local/bin/claude'),'/opt/homebrew/bin/claude','/usr/local/bin/claude'].find(f=>fs.existsSync(f))||'claude';
 const env={...process.env}; for(const k of Object.keys(env)) if(/^(ANTHROPIC_|CLAUDE)/.test(k)&&k!=='CLAUDE_CONFIG_DIR') delete env[k];
 const SAVE=process.env.OFFICE_SAVE||path.join(HOME,'.night-shift-levels.json'), SESS=SAVE.replace(/(-levels)?\.json$/,'')+'-sessions.json';

@@ -25,11 +25,15 @@ The private link, https://claude.ai/artifact/RUCgGaqGMHt8hW9hGYqbTb, is the same
 
 ## Play with friends
 
-1. Click **Friends**, put your name in, then **Open my office to friends** and send them the invite.
-2. They run the command in it: `npx -y github:CleverProgrammer/qazi-office-game <code>`. They need a Mac with Node and Claude Code, signed in to their own Claude. Without Claude they can still walk around and talk to you.
-3. Press Y to say something to everyone in the room. Up to 8 people.
+1. Click **Friends**, put your name in, then **Open my office to friends**, and send them the link.
+2. They tap it, type a name and walk in. Nothing to install, phones work too. Up to 8 people. Press Y to say something to everyone in the room.
+3. When they talk to a coworker, the office offers to bring their own Claude. **Open my Claude** opens it with the message already typed (they press Enter), or **Copy for my agent** gives them the text to paste. Their Claude runs `npx -y github:CleverProgrammer/qazi-office-game <code>`, and a new tab puts them back in the same room with their Claude connected. That part needs a computer with Node and Claude Code.
 
-Everyone runs their own copy, so the coworkers are each player's own Claude, on their own plan. On a friend's computer they start in the home folder and ask before they do things. The copies share only names, looks, movement, who is talking to which coworker, and what players say to each other. Claude chats, the TV and files are never sent. Each player also has their own coworkers walking around and their own light switch.
+There is no "sign in with Claude" button because Anthropic does not let other sites run on someone's Claude plan. Claude Code on your own computer is the allowed way.
+
+The link is https://cleverprogrammer.github.io/qazi-office-game/ (GitHub Pages, straight from main), so a push updates it.
+
+The coworkers are always each player's own Claude, on their own plan. On a friend's computer they start in the home folder and ask before they do things. Players share only names, looks, movement, who is talking to which coworker, and what players say to each other. Claude chats, the TV and files are never sent. Each player also has their own coworkers walking around and their own light switch.
 
 Players connect directly to the host, so they can see each other's IP address like in most peer-to-peer games. PeerJS's free public server introduces the computers to each other, and carries the traffic when two networks cannot connect directly. The code is the key to the room: anyone who has it can walk in while the office is open. **Send home** removes someone, and closing and opening the office makes a new code.
 

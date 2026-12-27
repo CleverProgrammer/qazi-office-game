@@ -3,7 +3,7 @@
    what they say to each other. Nothing from a friend ever reaches Claude or this computer, and no Claude chat is ever sent out.
    One player hosts, the rest connect to them directly (PeerJS introduces the computers to each other). ---------- */
 const F=new Map(),NET={mode:null,code:'',peer:null,conns:new Map(),up:null,id:0,ids:0,tries:0,note:''},PK=['idle','hips','cross','think','type','sip','dance','wave'],HN=Object.keys(HO),MAX=8,ALPHA='abcdefghjkmnpqrstuvwxyz23456789';
-const txt=(s,n)=>typeof s==='string'?s.slice(0,n*4).replace(/[\p{Cc}\p{Cf}\s]+/gu,' ').trim().slice(0,n):'', nm=s=>txt(s,16).replace(/[^\p{L}\p{N} .'-]/gu,'').trim()||'Someone', codeOf=s=>(String(s).toLowerCase().match(/[a-z0-9]{4}(-[a-z0-9]{4}){2}/)||[''])[0];
+const txt=(s,n)=>typeof s==='string'?s.slice(0,n*4).replace(/[\p{Cc}\p{Cf}\s]+/gu,' ').trim().slice(0,n):'', nm=s=>txt(s,16).replace(/[^\p{L}\p{N} .'-]/gu,'').trim()||'Someone', codeOf=s=>(String(s).toLowerCase().match(/(?<![a-z0-9])[a-z0-9]{4}(-[a-z0-9]{4}){2}(?![a-z0-9])/)||[''])[0];
 const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}, ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
 const myName=()=>nm($('myName').value), r2=v=>Math.round(v*100)/100;
 // [x, y, z, facing, pose, sitting 1 + in the air 2 + running 4, look, hoodie, who they are talking to]
@@ -23,8 +23,8 @@ function heard(id,name,t,own){ const p=document.createElement('p'),b=document.cr
 
 /* connecting */
 let lib;const loadPeer=()=>lib??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';s.integrity='sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';s.crossOrigin='anonymous';s.onload=()=>ok(window.Peer);s.onerror=()=>{lib=null;no()};document.head.append(s)});
-const oops=t=>{$('palE').textContent=t||''}, peerId=c=>'night-shift-'+c;
-function close(why){ const p=NET.peer;NET.peer=null;NET.mode=null;NET.up=null;NET.id=0;NET.tries=0;NET.conns.clear();clearTimeout(NET.again);ss('ns-host','');ss('ns-join','');for(const id of[...F.keys()])drop(id);p?.destroy();$('shout').hidden=true;document.body.classList.remove('shouting');oops(why);if(why)say(why,5000);ui() }
+const oops=t=>{$('palE').textContent=t||'';if(t&&!playing)say(t,6000)}, peerId=c=>'night-shift-'+c;
+function close(why){ const p=NET.peer;NET.peer=null;NET.mode=null;NET.up=null;NET.id=0;NET.tries=0;NET.conns.clear();clearTimeout(NET.again);ss('ns-host','');ss('ns-join','');for(const id of[...F.keys()])drop(id);p?.destroy();$('shout').hidden=true;document.body.classList.remove('shouting');oops(why);if(why)say(why,6000);welcome(!playing&&!!door);ui() }
 async function host(code){ let Peer;try{Peer=await loadPeer()}catch(e){return oops('I cannot reach the internet. Try again.')}
   if(NET.peer)return;if(!code){const r=crypto.getRandomValues(new Uint8Array(12));code=[...r].map((b,i)=>(i&&i%4===0?'-':'')+ALPHA[b%ALPHA.length]).join('')}
   NET.mode='host';NET.code=code;NET.note='Opening the doors...';oops();ui();const p=NET.peer=new Peer(peerId(code),{debug:0}),on=()=>NET.peer===p;
@@ -33,40 +33,53 @@ async function host(code){ let Peer;try{Peer=await loadPeer()}catch(e){return oo
   p.on('connection',c=>{ if(!on())return c.close();let n=0,t0=0,last=0;const late=setTimeout(()=>c.pid||c.close(),10000),bye=()=>{clearTimeout(late);if(NET.conns.get(c.connectionId)!==c)return;NET.conns.delete(c.connectionId);if(c.pid){drop(c.pid);say(c.name+' went home.')}};
     if(NET.conns.size>=MAX-1){c.on('open',()=>{put(c,{k:'full'});setTimeout(()=>c.close(),500)});clearTimeout(late);return}NET.conns.set(c.connectionId,c);
     c.on('close',bye);c.on('error',bye);c.on('data',m=>{ if(!on()||NET.conns.get(c.connectionId)!==c||!m||typeof m!=='object')return;const now=performance.now();if(now-t0>1000){t0=now;n=0}if(++n>40){c.close();return bye()}
-      if(m.k==='hi'&&!c.pid){c.pid=++NET.ids;c.name=nm(m.n);put(c,{k:'in',i:c.pid,n:myName()});say(c.name+' is here.',3500);beep(523,.12,'sine',784)}
+      if(m.k==='hi'&&!c.pid){c.key=tok(m.m);if(c.key)for(const o of NET.conns.values())if(o!==c&&o.pid&&o.key===c.key){put(o,{k:'moved'});NET.conns.delete(o.connectionId);drop(o.pid);setTimeout(()=>o.close(),400)}c.pid=++NET.ids;c.name=nm(m.n);put(c,{k:'in',i:c.pid,n:myName()});say(c.name+' is here.',3500);beep(523,.12,'sine',784)}
       else if(c.pid&&m.k==='p'){const s=read(m.s);if(s){c.s=s;if(m.n)c.name=nm(m.n);friend(c.pid,c.name,s);send()}}
       else if(c.pid&&m.k==='c'&&now-last>250){const t=txt(m.t,200);if(t){last=now;heard(c.pid,c.name,t);toAll({k:'c',i:c.pid,t},c)}} }) }) }
 async function join(code){ let Peer;try{Peer=await loadPeer()}catch(e){return oops('I cannot reach the internet. Try again.')}
   if(NET.peer)return;NET.mode='guest';NET.code=code;NET.id=0;NET.note=NET.tries?'Lost them for a second. Trying again...':'Knocking...';oops();ui();const p=NET.peer=new Peer({debug:0}),on=()=>NET.peer===p;let got=false;
   const again=()=>{if(!on())return;clearTimeout(slow);if(!got&&!NET.was)return close('Nobody answered. Check the code, and that their office is open.');if(NET.tries++>14)return close('The office closed.');NET.peer=null;NET.up=null;for(const id of[...F.keys()])drop(id);p.destroy();NET.again=setTimeout(()=>join(code),2000)},slow=setTimeout(()=>got||again(),20000);
   p.on('error',e=>{if(!got||e.type==='network')got?0:again()});
-  p.on('open',()=>{ if(!on())return;const c=p.connect(peerId(code),{serialization:'json',reliable:true});NET.up=c;c.on('open',()=>put(c,{k:'hi',n:myName()}));c.on('close',again);c.on('error',again);
+  p.on('open',()=>{ if(!on())return;const c=p.connect(peerId(code),{serialization:'json',reliable:true});NET.up=c;c.on('open',()=>put(c,{k:'hi',n:myName(),m:KEY}));c.on('close',again);c.on('error',again);
     c.on('data',m=>{ if(!on()||!m||typeof m!=='object')return;
-      if(m.k==='in'&&Number.isInteger(m.i)){got=NET.was=true;clearTimeout(slow);NET.id=m.i;NET.tries=0;NET.note='';NET.boss=nm(m.n);ss('ns-join',code);ui();if($('pal').open)$('pal').close();go();say(`You are in ${NET.boss}'s office.`,4000)}
+      if(m.k==='in'&&Number.isInteger(m.i)){got=NET.was=true;clearTimeout(slow);NET.id=m.i;NET.tries=0;NET.note='';NET.boss=nm(m.n);ss('ns-join',code);ui();if($('pal').open)$('pal').close();go();say(`You are in ${NET.boss}'s office.`,4000);welcome(false)}
       else if(m.k==='w'&&got&&Array.isArray(m.p)){const seen=new Set();for(const q of m.p.slice(0,MAX)){if(!Array.isArray(q)||!Number.isInteger(q[0])||q[0]===NET.id)continue;const s=read(q[2]);if(s){seen.add(q[0]);friend(q[0],nm(q[1]),s)}}for(const id of[...F.keys()])if(!seen.has(id))drop(id)}
       else if(m.k==='c'&&got){const t=txt(m.t,200),f=F.get(m.i);if(t&&f)heard(m.i,f.name,t)}
-      else if(m.k==='full')close('That office is full.');else if(m.k==='out')close('They asked you to leave.');else if(m.k==='shut')close('They closed the office for the night.') }) }) }
+      else if(m.k==='full')close('That office is full.');else if(m.k==='moved')close('You moved to your other tab, the one with your Claude. You can close this one.');else if(m.k==='out')close('They asked you to leave.');else if(m.k==='shut')close('They closed the office for the night.') }) }) }
 let sent=0;function send(){ const now=performance.now();if(!NET.mode||now-sent<85)return;sent=now;if(NET.mode==='host'){if(F.size)toAll({k:'w',p:[[0,myName(),mine()],...[...NET.conns.values()].filter(c=>c.pid&&c.s).map(c=>[c.pid,c.name,c.s])]})}else if(NET.id)put(NET.up,{k:'p',n:myName(),s:mine()}) }
 setInterval(send,100);
 function shout(t){ t=txt(t,200);if(!t||!NET.mode)return;heard(-1,'',t,true);NET.mode==='host'?toAll({k:'c',i:0,t}):put(NET.up,{k:'c',t}) }
 
 /* the friends box */
-const cmd=()=>'npx -y github:CleverProgrammer/qazi-office-game '+NET.code;
-const invite=()=>`Come hang out in my office.\n\nYou need a Mac with Node and Claude Code, signed in to your own Claude. In Terminal run:\n\n${cmd()}\n\nThe people in the office run on your Claude, and I cannot see what you ask them.`;
+const SITE='https://cleverprogrammer.github.io/qazi-office-game/', tok=s=>typeof s==='string'&&/^[a-z0-9]{4}$/.test(s)?s:'', rand=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>ALPHA[b%ALPHA.length]).join('');
+const Q=new URLSearchParams(location.search), KEY=tok(Q.get('me'))||tok(ss('ns-me'))||rand(4);ss('ns-me',KEY); // the same person in two tabs: the newer tab wins
+let door=codeOf(location.hash)||codeOf(Q.get('join')||'');
+// you came through somebody's link: just a name and one button
+function welcome(on){ $('walk').hidden=!on;$('go').hidden=on;$('walk').querySelector('button').disabled=false;if(on){$('tag').textContent='Your friend is inside. Put your name in and walk in.';$('walkN').value=$('myName').value} }
+$('walk').onsubmit=e=>{e.preventDefault();$('myName').value=$('walkN').value;if(!txt($('walkN').value,16))return say('What do they call you?'),$('walkN').focus();named();ac();NET.was=false;if(!NET.peer){$('walk').querySelector('button').disabled=true;say('Knocking...',20000);join(door)}};$('walk').addEventListener('keydown',e=>e.stopPropagation());
+// the coworkers run on your own Claude Code, so bringing it means opening the office from your computer
+const cmd=()=>{const n=myName(),me=NET.code&&NET.mode?` ${NET.code}-${KEY}${/^[\p{L}\p{N}]+$/u.test(n)?` ${n} ${look0}`:''}`:'';return'npx -y github:CleverProgrammer/qazi-office-game'+me};
+const forAgent=()=>`I am playing Night Shift, a little cartoon office game, and I want the coworkers in it to run on my own Claude. Please run this on my computer and leave it running in the background:\n\n${cmd()}\n\nIt opens the game in my browser${NET.mode?', in the same room as my friend':''}. It uses the claude command line signed in to my own plan, no API key. It needs Node and that claude command, so if either is missing or signed out, help me set it up first. The code is at https://github.com/CleverProgrammer/qazi-office-game if you want to look first.`;
+function bring(){ const t=document.body.classList.contains('touch');$('bring').hidden=false;$('ask').hidden=$('fresh').hidden=true;$('via').textContent='';$('brS').textContent='';$('brT').textContent=`Bring your Claude to talk to ${who===G?'security':who.o.n}`;$('brW').textContent=t?'Everyone here thinks with your own Claude, and that part needs your computer. Open the same link there. Walking around works right here.':'Everyone here thinks with your own Claude, on your plan. No API key.';$('brGo').hidden=$('brCopy').hidden=t }
+// opens their Claude with the message typed in: the command line one, or the desktop app when nothing took the first link
+$('brGo').onclick=()=>{const q=encodeURIComponent(forAgent());let took=false;addEventListener('blur',()=>took=true,{once:true});location.href='claude-cli://open?q='+q;setTimeout(()=>{if(!took&&!document.hidden)location.href='claude://code/new?q='+q},1800);$('brS').textContent='Press Enter in the window that opens. A new tab brings you back here with your Claude. Nothing opened? Use Copy for my agent.'};
+$('brCopy').onclick=async()=>{try{await navigator.clipboard.writeText(forAgent());$('brS').textContent='Copied. Paste it to Claude Code. A new tab brings you back here with your Claude.'}catch(e){$('brS').textContent=forAgent()}};
+const invite=()=>SITE+'#'+NET.code;
 function roster(){ $('pals').textContent=F.size?`Friends (${F.size})`:'Friends';$('who').replaceChildren(...[...F].map(([id,f])=>{const l=document.createElement('li'),a=document.createElement('span');a.textContent=f.name;l.append(a);if(NET.mode==='host'){const b=document.createElement('button');b.type='button';b.className='lite';b.textContent='Send home';b.onclick=()=>{for(const c of NET.conns.values())if(c.pid===id){put(c,{k:'out'});NET.conns.delete(c.connectionId);setTimeout(()=>c.close(),300)}drop(id)};l.append(b)}return l})) }
-function ui(){ const m=NET.mode;$('palOff').hidden=!!m;$('palOn').hidden=!m;$('yell').hidden=!m||!!NET.note;$('inv').hidden=m!=='host'||!!NET.note;$('palS').textContent=NET.note||(m==='host'?'Your office is open. Send this to a friend:':m?`You are in ${NET.boss}'s office.`:'');$('invT').textContent=m==='host'?invite():'';$('copy').textContent='Copy invite';$('leave').textContent=m==='host'?'Close my office':'Go home';roster() }
+function ui(){ const m=NET.mode;$('palOff').hidden=!!m;$('palOn').hidden=!m;$('yell').hidden=!m||!!NET.note;$('inv').hidden=m!=='host'||!!NET.note;$('palS').textContent=NET.note||(m==='host'?'Your office is open. Send friends this link:':m?`You are in ${NET.boss}'s office.`:'');$('invT').textContent=m==='host'?invite():'';$('copy').textContent='Copy link';$('leave').hidden=!m;$('leave').textContent=m==='host'?'Close my office':'Go home';roster() }
 function dress(i){ look0=clamp(i|0,0,LOOKS.length-1);const n=player(look0,mHood);S.remove(me);n.ph=you.ph;n.root.position.copy(me.position);n.root.rotation.copy(me.rotation);you=n;me=n.root;ls('nightshift-look',look0);[...$('looks').children].forEach((b,k)=>b.setAttribute('aria-pressed',k===look0)) }
 const named=()=>{if(txt($('myName').value,16))return ls('nightshift-name',myName()),true;oops('Put your name in first.');$('myName').focus()};
 $('looks').innerHTML=LOOKS.map((l,i)=>`<button type="button" aria-label="Look ${i+1}" style="--h:${l.hc};--s:${l.skin}"></button>`).join('');$('looks').onclick=e=>{const i=[...$('looks').children].indexOf(e.target);if(i>=0){dress(i);wear(HN[i%HN.length])}};
-$('myName').value=ls('nightshift-name')||'';$('myName').onchange=()=>named()&&oops();dress(+ls('nightshift-look')||0);
-$('pals').hidden=!LOCAL;$('pals').onclick=()=>{unlock();keys.clear();oops();ui();$('pal').showModal()};$('palOk').onclick=()=>$('pal').close();$('pal').addEventListener('close',()=>{keys.clear();$('c').focus();if(playing)lock()});$('pal').addEventListener('keydown',e=>e.stopPropagation());
-$('host').onclick=()=>named()&&host();$('joinF').onsubmit=e=>{e.preventDefault();const c=codeOf($('code').value);if(!c)return oops('That does not look like an office code. It looks like abcd-efgh-jkmn.');if(named()){NET.was=false;join(c)}};
+$('myName').value=ls('nightshift-name')||txt(Q.get('name'),16);$('myName').onchange=()=>named()&&oops();{const l=ls('nightshift-look')??Q.get('look')??(door?1+Math.random()*(LOOKS.length-1)|0:0);dress(+l||0);if(door)wear(HN[look0%HN.length])}
+$('pals').hidden=!LOCAL&&!WEB;$('pals').onclick=()=>{unlock();keys.clear();oops();ui();$('pal').showModal()};$('palOk').onclick=()=>$('pal').close();$('pal').addEventListener('close',()=>{keys.clear();$('c').focus();if(playing)lock()});$('pal').addEventListener('keydown',e=>e.stopPropagation());
+$('host').onclick=()=>named()&&host();
 $('leave').onclick=()=>{if(NET.mode==='host')toAll({k:'shut'});setTimeout(close,NET.mode==='host'?250:0)};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(invite());$('copy').textContent='Copied'}catch(e){getSelection().selectAllChildren($('invT'));$('copy').textContent='Press Cmd C to copy'}};
 const mouth0=on=>{if(on&&(!NET.mode||talking||!playing))return;$('shout').hidden=!on;document.body.classList.toggle('shouting',on);keys.clear();runK=false;on?($('shoutQ').value='',$('shoutQ').focus()):$('c').focus()};
 $('yell').onclick=()=>{unlock();mouth0(true)};$('shout').onsubmit=e=>{e.preventDefault();shout($('shoutQ').value);mouth0(false);lock()};$('shout').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')mouth0(false)});
 addEventListener('keydown',e=>{if(e.code==='KeyY'&&!e.metaKey&&!e.ctrlKey&&!e.repeat&&!anyOpen()&&!talking&&NET.mode&&playing){e.preventDefault();mouth0(true)}});
-if(LOCAL){const c=codeOf(new URLSearchParams(location.search).get('join')||''),h=codeOf(ss('ns-host')||''),j=codeOf(ss('ns-join')||'');if(h)host(h);else if(j){NET.was=true;join(j)}else if(c){$('code').value=c;$('pal').showModal();$('myName').focus()}if(c)history.replaceState(null,'','/')}
+if(LOCAL||WEB){const h=codeOf(ss('ns-host')||''),j=codeOf(ss('ns-join')||'');if(h)host(h);else if(j&&(!door||j===door)){NET.was=true;join(j)}else if(door)welcome(true);if(location.search)history.replaceState(null,'',location.pathname+location.hash)}
+addEventListener('hashchange',()=>{const c=codeOf(location.hash);if(c&&c!==NET.code)location.reload()});
 Object.assign(window.office,{NET,F,host,join,shout,read,close});
 }
 }
