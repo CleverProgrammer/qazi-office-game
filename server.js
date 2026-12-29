@@ -88,7 +88,7 @@ async function send(who,body){ const {system}=body, c=db.get(body.chat); if(kids
 /* ---------- the page and its door ---------- */
 // This door leads to full Claude Code, so only this page, on this Mac, gets through: right host, right origin, our header.
 const OK=new Set([`127.0.0.1:${PORT}`,`localhost:${PORT}`]);
-const CSP="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.160.0/ https://cdn.jsdelivr.net/npm/peerjs@1.5.5/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const CSP="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/three@0.160.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' wss://nostr.azzamo.net wss://nostr-01.yakihonne.com wss://relay.mostro.network wss://bucket.coracle.social wss://nostr.sathoarder.com wss://nostrelay.circum.space wss://relay.ditto.pub wss://relay.snort.social wss://relay.primal.net wss://nostr.overmind.lol; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const json=(res,o,c=200)=>res.writeHead(c,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify(o));
 const name=w=>typeof w==='string'&&/^[A-Za-z]{2,20}$/.test(w), chatId=s=>typeof s==='string'&&/^[a-z0-9-]{8,40}$/.test(s);
 const turn=m=>m&&typeof m.content==='string'&&(m.role==='assistant'||m.role==='user'&&typeof m.said==='string')?{role:m.role,content:m.content,...(m.role==='user'?{said:m.said}:{}),...(Number.isFinite(m.at)?{at:m.at}:{})}:null;

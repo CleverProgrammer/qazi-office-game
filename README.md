@@ -28,7 +28,7 @@ The private link, https://claude.ai/artifact/RUCgGaqGMHt8hW9hGYqbTb, is the same
 ## Play with friends
 
 1. Click **Friends**, put your name in, then **Open my office to friends**, and send them the link.
-   The link is the room: it works even when you are not there, whoever comes first holds it, and when they leave the others carry on. Yours stays the same (`~/.night-shift-room.json`) until you press **Close my office**.
+   The link is the room: it works even when you are not there, whoever comes first is in, and when somebody leaves the others carry on. Yours stays the same (`~/.night-shift-room.json`) until you press **Close my office**.
 2. They tap it, type a name and walk in. Nothing to install, phones work too. Up to 8 people. Press Y to say something to everyone in the room.
 3. When they talk to a coworker, the office offers to bring their own AI. **Open my Claude** or **Open my GPT** opens it with the message already typed (they press Enter), or **Copy for my agent** gives them the text to paste. Their AI runs `npx -y github:CleverProgrammer/qazi-office-game <code> claude` (or `gpt`), and a new tab puts them back in the same room with their AI connected. That part needs a computer with Node and Claude Code or Codex.
 
@@ -38,7 +38,7 @@ The link is https://cleverprogrammer.github.io/qazi-office-game/ (GitHub Pages, 
 
 The coworkers are always each player's own Claude or GPT, on their own plan. On a friend's computer they start in the home folder and ask before they do things. Players share only names, looks, movement, who is talking to which coworker, and what players say to each other. Claude chats, the TV and files are never sent. Each player also has their own coworkers walking around and their own light switch.
 
-Players connect directly to the host, so they can see each other's IP address like in most peer-to-peer games. PeerJS's free public server introduces the computers to each other, and carries the traffic when two networks cannot connect directly. The code is the key to the room: anyone who has it can walk in while the office is open. **Send home** removes someone, and closing and opening the office makes a new code.
+Players connect straight to each other, so they can see each other's IP address like in most peer-to-peer games. They find each other through ten public relays at once ([Trystero](https://github.com/dmotz/trystero)), so one being down or turning you away does not matter, and the relays only see an encrypted hello. When two networks cannot connect directly, PeerJS's free public server carries the traffic. The code is the key to the room: anyone who has it can walk in while the office is open. **Send home** removes someone, and closing and opening the office makes a new code.
 
 ## What is in it
 
