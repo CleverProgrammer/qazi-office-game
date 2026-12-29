@@ -20,7 +20,7 @@ const show=()=>{if(CODE||process.argv.includes('--open')||process.env.npm_comman
 const BIN=process.env.CLAUDE_BIN||[path.join(HOME,'.local/bin/claude'),'/opt/homebrew/bin/claude','/usr/local/bin/claude'].find(f=>fs.existsSync(f))||'claude';
 const GPTBIN=process.env.CODEX_BIN||['/opt/homebrew/bin/codex','/usr/local/bin/codex',path.join(HOME,'.local/bin/codex'),...String(process.env.PATH).split(path.delimiter).map(d=>path.join(d,'codex')),'/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex'].find(f=>fs.existsSync(f))||'codex';
 const env={...process.env}; for(const k of Object.keys(env)) if(/^(ANTHROPIC_|CLAUDE)/.test(k)&&k!=='CLAUDE_CONFIG_DIR') delete env[k];
-const SAVE=process.env.OFFICE_SAVE||path.join(HOME,'.night-shift-levels.json'), BASE=SAVE.replace(/(-levels)?\.json$/,''), SESS=BASE+'-sessions.json', CHATS=BASE+'-chats', AIF=BASE+'-ai.json';
+const SAVE=process.env.OFFICE_SAVE||path.join(HOME,'.night-shift-levels.json'), BASE=SAVE.replace(/(-levels)?\.json$/,''), SESS=BASE+'-sessions.json', CHATS=BASE+'-chats', AIF=BASE+'-ai.json', ROOM=BASE+'-room.json';
 const SIGNIN='My phone line to the CLI is signed out. In Terminal run: claude auth login   Then talk to me again.';
 const NOKEY='The CLI wanted to use an API key, and that would cost tokens, so I stopped. In Terminal run: claude auth login --claudeai';
 const write=(f,s)=>{fs.writeFileSync(f+'.new',s,{mode:0o600});fs.renameSync(f+'.new',f)};
@@ -99,6 +99,7 @@ const POSTS={
   '/got'(b,res){ if(jobs[b.who]?.over)delete jobs[b.who];json(res,{ok:1}) },
   '/import'(b,res){ const t=Array.isArray(b.turns)?b.turns.map(turn).filter(Boolean):[];if(!name(b.who)||!chatId(b.chat)||!t.length)return json(res,{},400);if(!db.has(b.chat)){const c={id:b.chat,who:b.who,turns:t,last:t.at(-1).at||Date.now()};if(old[b.who]&&![...db.values()].some(q=>q.sid===old[b.who]))c.sid=old[b.who];db.set(c.id,c);keepChat(c)}json(res,{ok:1}) },
   '/ai'(b,res){ if(b.ai!=='claude'&&b.ai!=='gpt')return json(res,{},400);if(Object.values(jobs).some(j=>!j.over))return json(res,{busy:1},409);AI=b.ai;write(AIF,JSON.stringify({ai:AI}));json(res,{ok:1}) },
+  '/room'(b,res){ if(typeof b.room!=='string'||!/^([a-z0-9]{4}(-[a-z0-9]{4}){2})?$/.test(b.room))return json(res,{},400);write(ROOM,JSON.stringify({room:b.room}));json(res,{ok:1}) }, // your own room, so your link stays the same
   '/save'(b,res){ write(SAVE,JSON.stringify(b).slice(0,2000));json(res,{ok:1}) } };
 http.createServer((req,res)=>{
   if(!OK.has(req.headers.host)) return res.writeHead(403).end();
@@ -109,6 +110,7 @@ http.createServer((req,res)=>{
   if(u.pathname==='/') return fs.readFile(path.join(__dirname,'index.html'),(e,d)=>e?res.writeHead(500).end():res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':CSP,'x-content-type-options':'nosniff'}).end(d));
   if(!ours) return res.writeHead(u.pathname==='/favicon.ico'?204:403).end();
   if(u.pathname==='/save') return fs.readFile(SAVE,'utf8',(e,d)=>e&&e.code!=='ENOENT'?json(res,{},500):res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(d||'{}'));
+  if(u.pathname==='/room') return fs.readFile(ROOM,'utf8',(e,d)=>json(res,e?{room:''}:JSON.parse(d)));
   if(u.pathname==='/ai') return json(res,{ai:AI,has});
   if(u.pathname==='/jobs') return json(res,Object.entries(jobs).map(([who,j])=>({who,chat:j.body.chat})));
   if(u.pathname==='/chats') return json(res,[...db.values()].map(({id,who,last,turns})=>({id,who,last,turns})));

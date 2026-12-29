@@ -28,6 +28,7 @@ The private link, https://claude.ai/artifact/RUCgGaqGMHt8hW9hGYqbTb, is the same
 ## Play with friends
 
 1. Click **Friends**, put your name in, then **Open my office to friends**, and send them the link.
+   The link is the room: it works even when you are not there, whoever comes first holds it, and when they leave the others carry on. Yours stays the same (`~/.night-shift-room.json`) until you press **Close my office**.
 2. They tap it, type a name and walk in. Nothing to install, phones work too. Up to 8 people. Press Y to say something to everyone in the room.
 3. When they talk to a coworker, the office offers to bring their own AI. **Open my Claude** or **Open my GPT** opens it with the message already typed (they press Enter), or **Copy for my agent** gives them the text to paste. Their AI runs `npx -y github:CleverProgrammer/qazi-office-game <code> claude` (or `gpt`), and a new tab puts them back in the same room with their AI connected. That part needs a computer with Node and Claude Code or Codex.
 
